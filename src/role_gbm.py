@@ -256,7 +256,8 @@ def plot_cv_curve(curve: pd.DataFrame, sel: pd.Series, reference: tuple[str, flo
     colors = {r: ramp(i / (len(RATES) - 1)) for i, r in enumerate(RATES)}
     rate, depth, rounds = float(sel["learning_rate"]), int(sel["max_depth"]), int(sel["n_estimators"])
     keep = set(np.unique(np.geomspace(1, MAX_ROUNDS, points).round().astype(int))) | {rounds}
-    fig, axes = plt.subplots(1, len(DEPTHS), figsize=(11, 5.6), sharey=True)
+    # 12.82 in rather than 11: the room the right-hand error axes need, so each panel keeps its plot width
+    fig, axes = plt.subplots(1, len(DEPTHS), figsize=(12.82, 5.6), sharey=True)
     for ax, d in zip(axes, DEPTHS):
         shown = curve[(curve["max_depth"] == d) & curve["n_estimators"].isin(keep)]
         for r, c in shown.groupby("learning_rate"):
@@ -276,6 +277,9 @@ def plot_cv_curve(curve: pd.DataFrame, sel: pd.Series, reference: tuple[str, flo
         ax.set_xlim(1, MAX_ROUNDS)
         ax.set_xlabel("Boosting rounds, log scale")
         ax.set_title(f"max_depth {d}", fontsize=11)
+        # the same scale read as error: 0.90 accuracy sits level with 0.10 error
+        err = ax.secondary_yaxis("right", functions=(lambda a: 1 - a, lambda e: 1 - e))
+        err.set_ylabel("validation error (1 − accuracy)")
     axes[0].set_ylabel("Accuracy, mean over the 5 CV folds")
     handles = [plt.Line2D([], [], color=colors[r], lw=2.2, label=f"{r:g}") for r in RATES]
     handles += [plt.Line2D([], [], color=MUTED, lw=1.5, label="solid: CV folds"),

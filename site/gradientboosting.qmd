@@ -188,7 +188,7 @@ Feature importance adds up how much each column lowers the squared error of the 
 <div class="figure-card">
   <a href="figures/gb_cv_curve.png">
     <img src="figures/thumbs/gb_cv_curve.png"
-         alt="Three line charts, for max_depth 1, 2 and 3, of 5-fold cross-validation accuracy against boosting rounds on a log scale from 1 to 1,500. In each, five lines for learning rates 0.025 to 0.5, shaded from light to dark, start between 0.62 and 0.84 after one round, rise to between about 0.91 and 0.92, the larger learning rates sooner, and then level off. A dotted line marks AdaBoost's cross-validated accuracy of 0.894. In the depth-3 panel a star marks the selected setting, learning rate 0.1 with 102 rounds and accuracy 0.924, and a dashed line shows its training-fold accuracy rising to 1.00.">
+         alt="Three line charts, for max_depth 1, 2 and 3, of 5-fold cross-validation accuracy against boosting rounds on a log scale from 1 to 1,500. In each, five lines for learning rates 0.025 to 0.5, shaded from light to dark, start between 0.62 and 0.84 after one round, rise to between about 0.91 and 0.92, the larger learning rates sooner, and then level off. A dotted line marks AdaBoost's cross-validated accuracy of 0.894. In the depth-3 panel a star marks the selected setting, learning rate 0.1 with 102 rounds and accuracy 0.924, and a dashed line shows its training-fold accuracy rising to 1.00. A second axis on the right of each panel reads the same scale as validation error, one minus accuracy, from 0.00 at the top to 0.35, so 0.90 accuracy sits level with 0.10 error.">
   </a>
   <div class="figure-card-body">
     <h4>1. Cross-validated accuracy as rounds are added</h4>

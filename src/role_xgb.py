@@ -40,6 +40,7 @@ from scipy.stats import binomtest
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.naive_bayes import BernoulliNB, MultinomialNB
 from sklearn.pipeline import Pipeline
 from xgboost import XGBClassifier
 
@@ -79,13 +80,31 @@ IMPORTANCE_TYPES = ["total_gain", "weight", "gain", "total_cover", "cover"]
 BEYOND_C = [300.0, 1000.0, 3000.0, 10000.0]  # checked, not used, when C lands on the top of the Regression page's grid
 
 # Published test accuracy of every refitted model (the site and each module's report)
-PUBLISHED = {"MultinomialNB": 0.9138, "BernoulliNB": 0.9353,  # results/nb_report.txt, results/adaboost_report.txt
+PUBLISHED = {"MultinomialNB (masked)": 0.9138, "BernoulliNB (masked)": 0.9353,  # nb_report.txt, adaboost_report.txt
              "tree 1": 0.9224, "tree 4": 0.8879,  # results/dt_report.txt
              "AdaBoost (tabular)": 0.8664, "AdaBoost (text)": 0.9224,  # results/adaboost_report.txt
              "gradient boosting": 0.9224}  # results/gbm_report.txt
-TABLE_ROWS = [("MultinomialNB", "masked text"), ("BernoulliNB", "masked text"), ("tree 1", "tabular"),
-              ("tree 4", "masked text"), ("multinomial logistic", "masked text"), ("AdaBoost (tabular)", "tabular"),
-              ("AdaBoost (text)", "masked text"), ("gradient boosting", "tabular"), ("XGBoost", "tabular")]
+# The site's other three-class models: the Naive Bayes page's raw and boilerplate-removed text versions at the alpha its
+# cross-validation chose, and the Decision Trees page's other six trees at their cross-validated depths (published test
+# accuracy: results/nb_report.txt and results/dt_report.txt)
+NB_OTHER = {"MultinomialNB (raw)": ("raw", MultinomialNB, False, 0.01, 0.8362),
+            "BernoulliNB (raw)": ("raw", BernoulliNB, True, 0.01, 0.7371),
+            "MultinomialNB (boilerplate removed)": ("stripped", MultinomialNB, False, 0.1, 0.9181),
+            "BernoulliNB (boilerplate removed)": ("stripped", BernoulliNB, True, 0.5, 0.9353)}
+TREES_OTHER = {"tree 1 (entropy)": ("tree1", "entropy", 20, 0.8879), "tree 2": ("tree2", "gini", 12, 0.7672),
+               "tree 2 (entropy)": ("tree2", "entropy", 12, 0.7543), "tree 3": ("tree3", "gini", 12, 0.7543),
+               "tree 3 (entropy)": ("tree3", "entropy", 20, 0.7155), "tree 4 (entropy)": ("tree4", "entropy", 6, 0.8793)}
+PUBLISHED |= {name: spec[-1] for name, spec in (NB_OTHER | TREES_OTHER).items()}
+TABLE_ROWS = [("MultinomialNB (raw)", "raw text"), ("BernoulliNB (raw)", "raw text"),
+              ("MultinomialNB (boilerplate removed)", "boilerplate removed"),
+              ("BernoulliNB (boilerplate removed)", "boilerplate removed"),
+              ("MultinomialNB (masked)", "masked text"), ("BernoulliNB (masked)", "masked text"),
+              ("tree 1", "tabular"), ("tree 1 (entropy)", "tabular"), ("tree 2", "tabular, no department"),
+              ("tree 2 (entropy)", "tabular, no department"), ("tree 3", "tabular, no department or company"),
+              ("tree 3 (entropy)", "tabular, no department or company"), ("tree 4", "masked text"),
+              ("tree 4 (entropy)", "masked text"), ("multinomial logistic", "masked text"),
+              ("AdaBoost (tabular)", "tabular"), ("AdaBoost (text)", "masked text"), ("gradient boosting", "tabular"),
+              ("XGBoost", "tabular")]
 
 
 # ---------------------------------------------------------------- models
@@ -244,11 +263,21 @@ def all_models(df, y, train, test, X, xgb_res: dict) -> dict:
     sel = gbm.select(gbm.load_curve())
     gb_model = gbm.gbm_model(int(sel["n_estimators"]), float(sel["learning_rate"]), int(sel["max_depth"]))
     gb_res = ra.evaluate(gb_model.fit(X.iloc[train], y.iloc[train]), X, y, train, test)
-    logit = multinomial_logistic(nb.build_variants(df)["masked"], y, train, test)
-    results = {"MultinomialNB": text["results"]["MultinomialNB (alpha 0.1)"],
-               "BernoulliNB": text["results"]["BernoulliNB (alpha 0.5)"], "tree 1": tab["tree1"],
+    variants = nb.build_variants(df)
+    logit = multinomial_logistic(variants["masked"], y, train, test)
+    results = {"MultinomialNB (masked)": text["results"]["MultinomialNB (alpha 0.1)"],
+               "BernoulliNB (masked)": text["results"]["BernoulliNB (alpha 0.5)"], "tree 1": tab["tree1"],
                "tree 4": text["results"]["tree 4"], "multinomial logistic": logit["res"], "AdaBoost (tabular)": tab["ada"],
                "AdaBoost (text)": text["ada"], "gradient boosting": gb_res, "XGBoost": xgb_res}
+    for name, (variant, cls, binary, alpha, published) in NB_OTHER.items():
+        texts = variants[variant]
+        model = Pipeline([("features", nb.make_vectorizer(binary)), ("nb", cls(alpha=alpha))])
+        res = ra.evaluate(model.fit(texts.iloc[train], y.iloc[train]), texts, y, train, test)
+        assert round(res["accuracy"], 4) == published, (name, res["accuracy"])
+        results[name] = res
+    for name, tree in TREES_OTHER.items():  # module3_tree checks each against its published accuracy
+        results[name] = ra.module3_tree(tree, variants["masked"] if tree[0] == "tree4" else X, y, train, test)
+    results = {name: results[name] for name, _ in TABLE_ROWS}  # the table's order: by method
     return {"results": results, "logit": logit, "gb_model": gb_model, "ada": tab["ada"], "tree1": tab["tree1"]}
 
 
@@ -656,7 +685,9 @@ def main() -> None:
               *ra.comparison_lines({XGB: res, GB: gb_res, ADA: every["ada"], "tree 1": every["tree1"]}, y_test),
               "", "=" * 100, "6. EVERY SUPERVISED MODEL ON THE SITE, SAME 232 TEST POSTINGS, ALL THREE-CLASS",
               ("each model refitted through its own module (role_adaboost.fit_tabular for AdaBoost (tabular) and tree 1; "
-               "role_adaboost.fit_text for AdaBoost (text), tree 4 and the two Naive Bayes models; role_gbm for gradient "
+               "role_adaboost.fit_text for AdaBoost (text), tree 4 and the two masked-text Naive Bayes models; "
+               "role_adaboost.module3_tree for the Decision Trees page's other six trees; text_nb's vectoriser at the "
+               "published alpha for the Naive Bayes page's raw and boilerplate-removed versions; role_gbm for gradient "
                "boosting) and checked against its published accuracy (check e). The Regression page's logistic "
                "regression answers a binary question (forward_deployed against the rest), so a multinomial logistic "
                "regression on the same masked text answers the three-class one here."),

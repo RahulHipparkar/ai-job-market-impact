@@ -306,7 +306,7 @@ AdaBoost vs tree 1: 25 test postings separate them; right only by AdaBoost 6, on
 
 ====================================================================================================
 6. EVERY SUPERVISED MODEL ON THE SITE, SAME 232 TEST POSTINGS, ALL THREE-CLASS
-each model refitted through its own module (role_adaboost.fit_tabular for AdaBoost (tabular) and tree 1; role_adaboost.fit_text for AdaBoost (text), tree 4 and the two Naive Bayes models; role_gbm for gradient boosting) and checked against its published accuracy (check e). The Regression page's logistic regression answers a binary question (forward_deployed against the rest), so a multinomial logistic regression on the same masked text answers the three-class one here.
+each model refitted through its own module (role_adaboost.fit_tabular for AdaBoost (tabular) and tree 1; role_adaboost.fit_text for AdaBoost (text), tree 4 and the two masked-text Naive Bayes models; role_adaboost.module3_tree for the Decision Trees page's other six trees; text_nb's vectoriser at the published alpha for the Naive Bayes page's raw and boilerplate-removed versions; role_gbm for gradient boosting) and checked against its published accuracy (check e). The Regression page's logistic regression answers a binary question (forward_deployed against the rest), so a multinomial logistic regression on the same masked text answers the three-class one here.
 multinomial logistic regression: masked TF-IDF (text_nb.make_vectorizer), lbfgs, no class weights; C by stratified 5-fold CV accuracy on the training rows over [0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0], ties to the smaller C:
         cv_mean  cv_sd
 C                     
@@ -322,20 +322,31 @@ C
 selected C = 100
 C = 100 is the top of the Regression page's grid, so CV accuracy was also checked past it (training rows only; not used to select): C 300 0.9601, C 1000 0.9623, C 3000 0.9601, C 10000 0.9622. It stays between 0.9601 and 0.9623: a plateau, so the edge choice gives up at most 0.0022 of CV accuracy
 
-                         features test accuracy macro F1 recall FD recall Sol recall SWE correct (of 232)
-MultinomialNB         masked text        0.9138   0.8648    0.6970     0.8364     0.9931              212
-BernoulliNB           masked text        0.9353   0.9043    0.7576     0.8909     0.9931              217
-tree 1                    tabular        0.9224   0.8955    0.7879     0.8909     0.9653              214
-tree 4                masked text        0.8879   0.8571    0.8182     0.8182     0.9306              206
-multinomial logistic  masked text        0.9655   0.9480    0.8788     0.9636     0.9861              224
-AdaBoost (tabular)        tabular        0.8664   0.8234    0.6970     0.6545     0.9861              201
-AdaBoost (text)       masked text        0.9224   0.8905    0.7879     0.8909     0.9653              214
-gradient boosting         tabular        0.9224   0.8941    0.7576     0.8364     0.9931              214
-XGBoost                   tabular        0.9138   0.8767    0.6970     0.8364     0.9931              212
+                                                              features test accuracy macro F1 recall FD recall Sol recall SWE correct (of 232)
+MultinomialNB (raw)                                           raw text        0.8362   0.7647    0.6364     0.6364     0.9583              194
+BernoulliNB (raw)                                             raw text        0.7371   0.6663    0.5455     0.6545     0.8125              171
+MultinomialNB (boilerplate removed)                boilerplate removed        0.9181   0.8726    0.7273     0.8364     0.9931              213
+BernoulliNB (boilerplate removed)                  boilerplate removed        0.9353   0.9043    0.7576     0.8909     0.9931              217
+MultinomialNB (masked)                                     masked text        0.9138   0.8648    0.6970     0.8364     0.9931              212
+BernoulliNB (masked)                                       masked text        0.9353   0.9043    0.7576     0.8909     0.9931              217
+tree 1                                                         tabular        0.9224   0.8955    0.7879     0.8909     0.9653              214
+tree 1 (entropy)                                               tabular        0.8879   0.8535    0.7576     0.8182     0.9444              206
+tree 2                                          tabular, no department        0.7672   0.6483    0.3636     0.6000     0.9236              178
+tree 2 (entropy)                                tabular, no department        0.7543   0.6332    0.3333     0.6545     0.8889              175
+tree 3                               tabular, no department or company        0.7543   0.6242    0.3030     0.6364     0.9028              175
+tree 3 (entropy)                     tabular, no department or company        0.7155   0.6221    0.4545     0.6000     0.8194              166
+tree 4                                                     masked text        0.8879   0.8571    0.8182     0.8182     0.9306              206
+tree 4 (entropy)                                           masked text        0.8793   0.8356    0.7576     0.8182     0.9306              204
+multinomial logistic                                       masked text        0.9655   0.9480    0.8788     0.9636     0.9861              224
+AdaBoost (tabular)                                             tabular        0.8664   0.8234    0.6970     0.6545     0.9861              201
+AdaBoost (text)                                            masked text        0.9224   0.8905    0.7879     0.8909     0.9653              214
+gradient boosting                                              tabular        0.9224   0.8941    0.7576     0.8364     0.9931              214
+XGBoost                                                        tabular        0.9138   0.8767    0.6970     0.8364     0.9931              212
 
-leader on test accuracy: multinomial logistic (224 of 232 = 0.9655); next: BernoulliNB (217 of 232 = 0.9353); margin 7 postings = 3.02 accuracy points (one posting = 0.43)
-  multinomial logistic vs BernoulliNB: 9 postings separate them; right only by multinomial logistic 8, only by BernoulliNB 1; exact McNemar p = 0.039
-ranking by correct test postings: multinomial logistic 224, BernoulliNB 217, tree 1 214, AdaBoost (text) 214, gradient boosting 214, MultinomialNB 212, XGBoost 212, tree 4 206, AdaBoost (tabular) 201
+leader on test accuracy: multinomial logistic (224 of 232 = 0.9655); next: BernoulliNB (boilerplate removed), BernoulliNB (masked) (217 of 232 = 0.9353); margin 7 postings = 3.02 accuracy points (one posting = 0.43)
+  multinomial logistic vs BernoulliNB (boilerplate removed): 9 postings separate them; right only by multinomial logistic 8, only by BernoulliNB (boilerplate removed) 1; exact McNemar p = 0.039
+  multinomial logistic vs BernoulliNB (masked): 9 postings separate them; right only by multinomial logistic 8, only by BernoulliNB (masked) 1; exact McNemar p = 0.039
+ranking by correct test postings: multinomial logistic 224, BernoulliNB (boilerplate removed) 217, BernoulliNB (masked) 217, tree 1 214, AdaBoost (text) 214, gradient boosting 214, MultinomialNB (boilerplate removed) 213, MultinomialNB (masked) 212, XGBoost 212, tree 1 (entropy) 206, tree 4 206, tree 4 (entropy) 204, AdaBoost (tabular) 201, MultinomialNB (raw) 194, tree 2 178, tree 2 (entropy) 175, tree 3 175, BernoulliNB (raw) 171, tree 3 (entropy) 166
 
 ====================================================================================================
 7. CHECKS
@@ -351,13 +362,23 @@ d. confusion matrix
   confusion matrix row sums {'forward_deployed': 33, 'solutions': 55, 'software_eng': 144}; test support {'forward_deployed': 33, 'solutions': 55, 'software_eng': 144}; equal: True
   accuracy from the matrix 212/232 = 0.9138; reported 0.9138; equal: True
 e. refitted models against their published test accuracy
-  MultinomialNB: published 0.9138, refitted 0.9138, reproduced True
-  BernoulliNB: published 0.9353, refitted 0.9353, reproduced True
+  MultinomialNB (masked): published 0.9138, refitted 0.9138, reproduced True
+  BernoulliNB (masked): published 0.9353, refitted 0.9353, reproduced True
   tree 1: published 0.9224, refitted 0.9224, reproduced True
   tree 4: published 0.8879, refitted 0.8879, reproduced True
   AdaBoost (tabular): published 0.8664, refitted 0.8664, reproduced True
   AdaBoost (text): published 0.9224, refitted 0.9224, reproduced True
   gradient boosting: published 0.9224, refitted 0.9224, reproduced True
+  MultinomialNB (raw): published 0.8362, refitted 0.8362, reproduced True
+  BernoulliNB (raw): published 0.7371, refitted 0.7371, reproduced True
+  MultinomialNB (boilerplate removed): published 0.9181, refitted 0.9181, reproduced True
+  BernoulliNB (boilerplate removed): published 0.9353, refitted 0.9353, reproduced True
+  tree 1 (entropy): published 0.8879, refitted 0.8879, reproduced True
+  tree 2: published 0.7672, refitted 0.7672, reproduced True
+  tree 2 (entropy): published 0.7543, refitted 0.7543, reproduced True
+  tree 3: published 0.7543, refitted 0.7543, reproduced True
+  tree 3 (entropy): published 0.7155, refitted 0.7155, reproduced True
+  tree 4 (entropy): published 0.8793, refitted 0.8793, reproduced True
 f. selection neighbourhood
   selected: max_depth 3, learning_rate 0.025, reg_lambda 0, gamma 0; early-stopping round 809 (2427 trees); validation accuracy 0.9140 (170 of 186), validation log loss 0.2791; fit-part accuracy 0.9622
     neighbouring learning rates (same depth, reg_lambda and gamma, each at its own stopping round): 0.025: 0.9140 at 809 rounds; 0.05: 0.9032 at 372 rounds
