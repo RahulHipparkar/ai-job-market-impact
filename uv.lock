@@ -45,13 +45,13 @@ dependencies = [
     { name = "scipy" },
     { name = "seaborn" },
     { name = "tqdm" },
+    { name = "xgboost" },
 ]
 
 [package.optional-dependencies]
 boost = [
     { name = "lightgbm" },
     { name = "shap" },
-    { name = "xgboost" },
 ]
 deep = [
     { name = "accelerate" },
@@ -97,7 +97,7 @@ requires-dist = [
     { name = "tqdm", specifier = ">=4.70.0" },
     { name = "transformers", marker = "extra == 'deep'", specifier = ">=4.44" },
     { name = "umap-learn", marker = "extra == 'text'", specifier = ">=0.5" },
-    { name = "xgboost", marker = "extra == 'boost'", specifier = ">=2.1" },
+    { name = "xgboost", specifier = ">=2.1" },
 ]
 provides-extras = ["text", "boost", "deep"]
 

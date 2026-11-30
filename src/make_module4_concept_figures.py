@@ -279,7 +279,7 @@ def round_panel(ax, r: dict, title: str, before: dict | None = None):
     ax.text(-0.7, -0.42, "\n".join(lines), fontsize=9.5, color=TEXT, va="top", linespacing=1.45,
             bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.9, "pad": 3})
     ax.set_xlim(-0.8, 9.8)
-    ax.set_ylim(-1.15, 0.95)
+    ax.set_ylim(-1.7, 0.95)  # room below the dots for the text box on the shorter canvas
     ax.set_yticks([])
     ax.set_xticks(X10)
     ax.grid(False)
@@ -289,7 +289,8 @@ def round_panel(ax, r: dict, title: str, before: dict | None = None):
 
 def adaboost_rounds_figure(rounds: list[dict]):
     """Three rounds on ten points, weights as dot size, and the weighted vote that classifies all ten."""
-    fig, axes = plt.subplots(2, 2, figsize=(10.9, 8.6))
+    # 5.4 in tall: shown at the site's 460 px height cap, the smallest text (8.6 pt) is then 10 px on screen
+    fig, axes = plt.subplots(2, 2, figsize=(10.9, 5.4))
     titles = ["Round 1: every point weighs 1/10",
               "Round 2: round 1's mistakes now weigh more",
               "Round 3: round 2's mistakes now weigh more", "Final weighted vote"]
@@ -370,7 +371,8 @@ def bagging_boosting_figure(rounds: list[dict]):
         print(f"  sample {i}: {s.tolist()}  (points left out: {np.flatnonzero(s == 0).tolist()})")
     print("boosting: the weights each stump trains on are the ones printed for ab_concept_2")
 
-    fig, ax = plt.subplots(figsize=(11.1, 7.4))
+    # 5.6 in tall: shown at the site's 460 px height cap, the smallest text (8.8 pt) is then 10 px on screen
+    fig, ax = plt.subplots(figsize=(11.1, 5.6))
     ax.set_xlim(0, 11.3)
     ax.set_ylim(0, 7.6)
     ax.axis("off")
@@ -406,7 +408,7 @@ def bagging_boosting_figure(rounds: list[dict]):
         arrow(ax, (x0 + 1.15, 1.85), (x0 + 1.15, 1.47))
         if i < 2:
             arrow(ax, (x0 + 1.75, 1.11), (xs[i + 1], 2.3), color=WRONG, rad=0.3)
-            ax.text(x0 + 2.42, 1.0, "its mistakes\nweigh more", ha="center", fontsize=9, color=WRONG)
+            ax.text(x0 + 2.42, 0.8, "its mistakes\nweigh more", ha="center", fontsize=9, color=WRONG)  # below the arrow
     box(ax, 8.85, 0.75, 2.3, 1.35, "weighted vote\nα1·h1 + α2·h2 + α3·h3\n(better stumps count more)", POS,
         fontsize=9.5)
     bus = 0.42  # every stump's vote runs along one line into the vote box

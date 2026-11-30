@@ -1,0 +1,211 @@
+GRADIENT BOOSTING: role family (forward_deployed / solutions / software_eng)
+Module 3 subset (1,159 postings), Module 3 split (927 training, 232 test); fitted on training rows only, scored once on the test rows. Never used as features: title, seniority, is_near_dup.
+
+====================================================================================================
+1. SETUP
+features: tree 1's nine columns department, company_clean, location_clean, workplaceType, salary_annual_min, salary_annual_max, desc_len, location_count, is_multi_location; encoded by role_dt.tabular_encoder inside the pipeline, so every CV fold refits it; 222 columns when fitted on the 927 training rows
+split: text_nb.split_rows, 927 training and 232 test postings, the split role_adaboost.py and the Module 3 trees use
+model: GradientBoostingClassifier (log loss; one regression tree per class per round, so 3 trees a round), random_state 42
+grid: learning_rate [0.025, 0.05, 0.1, 0.25, 0.5] x max_depth [1, 2, 3]; each fold's model grown once to 1,500 rounds and scored after every round (staged_predict); stratified 5-fold CV on the 927 training rows, accuracy
+selection: best mean CV accuracy over every (learning rate, depth, rounds); ties go to fewer rounds, then shallower trees, then the smaller learning rate
+
+====================================================================================================
+2. CROSS-VALIDATION OVER LEARNING RATE, DEPTH AND ROUNDS
+max_depth 1, mean CV accuracy (rows rounds, columns learning_rate):
+learning_rate  0.025  0.050  0.100  0.250  0.500
+n_estimators                                    
+10            0.6224 0.7033 0.7497 0.8252 0.8608
+25            0.7033 0.7799 0.8252 0.8662 0.8997
+50            0.7799 0.8177 0.8501 0.8996 0.9104
+100           0.8242 0.8479 0.8899 0.9094 0.9083
+200           0.8479 0.8889 0.9018 0.9115 0.9158
+300           0.8738 0.8996 0.9126 0.9148 0.9148
+500           0.8964 0.9040 0.9104 0.9202 0.9104
+750           0.9007 0.9094 0.9137 0.9137 0.9094
+1000          0.9040 0.9104 0.9169 0.9104 0.9083
+1500          0.9094 0.9137 0.9180 0.9083 0.9083
+
+max_depth 1, training-fold accuracy (rows rounds, columns learning_rate):
+learning_rate  0.025  0.050  0.100  0.250  0.500
+n_estimators                                    
+10            0.6224 0.7033 0.7497 0.8282 0.8862
+25            0.7033 0.7799 0.8269 0.8840 0.9350
+50            0.7799 0.8215 0.8657 0.9196 0.9544
+100           0.8250 0.8614 0.9053 0.9488 0.9682
+200           0.8611 0.9040 0.9374 0.9666 0.9771
+300           0.8878 0.9202 0.9560 0.9703 0.9838
+500           0.9164 0.9426 0.9649 0.9782 0.9938
+750           0.9307 0.9612 0.9698 0.9862 0.9992
+1000          0.9426 0.9647 0.9746 0.9927 1.0000
+1500          0.9612 0.9695 0.9814 0.9989 1.0000
+
+max_depth 2, mean CV accuracy (rows rounds, columns learning_rate):
+learning_rate  0.025  0.050  0.100  0.250  0.500
+n_estimators                                    
+10            0.6224 0.7810 0.8220 0.8738 0.8996
+25            0.7832 0.8231 0.8749 0.9126 0.9104
+50            0.8220 0.8684 0.9029 0.9158 0.9137
+100           0.8684 0.9007 0.9115 0.9180 0.9126
+200           0.9018 0.9115 0.9201 0.9094 0.9137
+300           0.9083 0.9202 0.9180 0.9126 0.9115
+500           0.9158 0.9158 0.9137 0.9137 0.9126
+750           0.9191 0.9169 0.9093 0.9180 0.9115
+1000          0.9180 0.9137 0.9115 0.9158 0.9094
+1500          0.9158 0.9126 0.9126 0.9126 0.9104
+
+max_depth 2, training-fold accuracy (rows rounds, columns learning_rate):
+learning_rate  0.025  0.050  0.100  0.250  0.500
+n_estimators                                    
+10            0.6224 0.7834 0.8231 0.8905 0.9396
+25            0.7902 0.8255 0.8892 0.9404 0.9695
+50            0.8236 0.8851 0.9199 0.9655 0.9830
+100           0.8889 0.9196 0.9509 0.9800 0.9957
+200           0.9196 0.9512 0.9728 0.9933 0.9995
+300           0.9401 0.9671 0.9803 0.9984 0.9995
+500           0.9614 0.9771 0.9908 1.0000 0.9997
+750           0.9711 0.9835 0.9976 1.0000 0.9997
+1000          0.9768 0.9900 0.9995 1.0000 0.9997
+1500          0.9827 0.9976 1.0000 1.0000 0.9997
+
+max_depth 3, mean CV accuracy (rows rounds, columns learning_rate):
+learning_rate  0.025  0.050  0.100  0.250  0.500
+n_estimators                                    
+10            0.6224 0.8166 0.8371 0.8910 0.9169
+25            0.8242 0.8436 0.8878 0.9169 0.9169
+50            0.8436 0.8899 0.9093 0.9201 0.9180
+100           0.8867 0.9115 0.9234 0.9169 0.9126
+200           0.9083 0.9223 0.9158 0.9148 0.9147
+300           0.9180 0.9212 0.9137 0.9137 0.9147
+500           0.9201 0.9158 0.9158 0.9148 0.9158
+750           0.9191 0.9148 0.9126 0.9148 0.9137
+1000          0.9137 0.9158 0.9126 0.9148 0.9137
+1500          0.9148 0.9137 0.9169 0.9137 0.9137
+
+max_depth 3, training-fold accuracy (rows rounds, columns learning_rate):
+learning_rate  0.025  0.050  0.100  0.250  0.500
+n_estimators                                    
+10            0.6224 0.8201 0.8474 0.9172 0.9639
+25            0.8266 0.8576 0.9099 0.9641 0.9827
+50            0.8579 0.9080 0.9504 0.9811 0.9968
+100           0.9088 0.9471 0.9741 0.9946 1.0000
+200           0.9471 0.9736 0.9852 1.0000 1.0000
+300           0.9647 0.9806 0.9954 1.0000 1.0000
+500           0.9773 0.9889 0.9995 1.0000 1.0000
+750           0.9822 0.9978 1.0000 1.0000 1.0000
+1000          0.9884 0.9992 1.0000 1.0000 1.0000
+1500          0.9968 1.0000 1.0000 1.0000 1.0000
+
+each curve over every round count (first within: the first round whose CV accuracy is within 0.005 of the curve's own peak; the curve need not stay there):
+  depth 1, learning_rate 0.025: peak 0.9126 at 1180 rounds; first within 0.005 at 1071; at 1500 rounds 0.9094 (training folds 0.9612)
+  depth 1, learning_rate 0.05: peak 0.9137 at 1450 rounds; first within 0.005 at 553; at 1500 rounds 0.9137 (training folds 0.9695)
+  depth 1, learning_rate 0.1: peak 0.9202 at 1216 rounds; first within 0.005 at 933; at 1500 rounds 0.9180 (training folds 0.9814)
+  depth 1, learning_rate 0.25: peak 0.9202 at 496 rounds; first within 0.005 at 338; at 1500 rounds 0.9083 (training folds 0.9989)
+  depth 1, learning_rate 0.5: peak 0.9191 at 270 rounds; first within 0.005 at 79; at 1500 rounds 0.9083 (training folds 1.0000)
+  depth 2, learning_rate 0.025: peak 0.9234 at 688 rounds; first within 0.005 at 530; at 1500 rounds 0.9158 (training folds 0.9827)
+  depth 2, learning_rate 0.05: peak 0.9234 at 363 rounds; first within 0.005 at 266; at 1500 rounds 0.9126 (training folds 0.9976)
+  depth 2, learning_rate 0.1: peak 0.9234 at 151 rounds; first within 0.005 at 127; at 1500 rounds 0.9126 (training folds 1.0000)
+  depth 2, learning_rate 0.25: peak 0.9223 at 70 rounds; first within 0.005 at 53; at 1500 rounds 0.9126 (training folds 1.0000)
+  depth 2, learning_rate 0.5: peak 0.9158 at 75 rounds; first within 0.005 at 17; at 1500 rounds 0.9104 (training folds 0.9997)
+  depth 3, learning_rate 0.025: peak 0.9245 at 363 rounds; first within 0.005 at 304; at 1500 rounds 0.9148 (training folds 0.9968)
+  depth 3, learning_rate 0.05: peak 0.9234 at 181 rounds; first within 0.005 at 144; at 1500 rounds 0.9137 (training folds 1.0000)
+  depth 3, learning_rate 0.1: peak 0.9245 at 102 rounds; first within 0.005 at 76; at 1500 rounds 0.9169 (training folds 1.0000)
+  depth 3, learning_rate 0.25: peak 0.9212 at 55 rounds; first within 0.005 at 24; at 1500 rounds 0.9137 (training folds 1.0000)
+  depth 3, learning_rate 0.5: peak 0.9212 at 17 rounds; first within 0.005 at 10; at 1500 rounds 0.9137 (training folds 1.0000)
+
+selected: learning_rate 0.1, max_depth 3, 102 rounds (306 trees); CV accuracy 0.9245 (sd 0.0329); training folds 0.9744
+  neighbouring learning rates (same depth and rounds): 0.05 0.9115, 0.1 0.9245, 0.25 0.9180
+  neighbouring depths (same learning rate and rounds): depth 2 0.9126, depth 3 0.9245
+  neighbouring round counts (same learning rate and depth): 2 0.6224, 52 0.9115, 77 0.9202, 92 0.9234, 102 0.9245, 112 0.9234, 127 0.9212, 152 0.9212, 202 0.9158
+  within 50 rounds either side: CV accuracy ranges 0.9115 to 0.9245, mean 0.9204; 77 of 101 round counts within 0.005 of the selected value
+
+per-fold counts for the selected setting and every setting tied with it (np.isclose to the best mean CV accuracy), each at its fewest tied rounds; the 5 folds hold 186, 186, 185, 185, 185 of the 927 training postings:
+  selected: learning_rate 0.1, max_depth 3, 102 rounds: right 168, 180, 171, 176, 162 = 857 of 927; mean of the fold accuracies 0.924464, as in the saved curve
+  tied: learning_rate 0.025, max_depth 3, 363 rounds: right 167, 180, 172, 176, 162 = 857 of 927; mean of the fold accuracies 0.924470, as in the saved curve
+  one right posting moved from a 186-posting fold to a 185-posting fold raises the mean by (1/185 - 1/186) / 5 = 0.0000058
+
+====================================================================================================
+3. TEST SET (232 postings), selected setting refitted on the 927 training rows
+gradient boosting: test accuracy 0.9224, macro F1 0.8941, train accuracy 0.9741, gap 0.0517
+confusion matrix (rows true, columns predicted):
+predicted  FD  Sol  SWE
+true                   
+FD         25    2    6
+Sol         1   46    8
+SWE         0    1  143
+    precision recall     F1  support
+FD     0.9615 0.7576 0.8475       33
+Sol    0.9388 0.8364 0.8846       55
+SWE    0.9108 0.9931 0.9502      144
+
+feature importance (share of the impurity decrease across all trees, one-hot columns summed back to their source feature); 102 of 222 encoded columns are used by at least one tree
+by input column: department 0.727, location_clean 0.161, company_clean 0.054, desc_len 0.023, salary_annual_min 0.016, salary_annual_max 0.014, workplaceType 0.003, salary missing (indicator) 0.002, is_multi_location 0.000, location_count 0.000
+top 15 encoded columns:
+location_clean = San Francisco, CA                     0.1433
+department = Field Engineering - Other                 0.1182
+department = Professional Services Operations          0.0985
+department = Delta                                     0.0750
+department = Engineering - Pipeline                    0.0651
+department = Engineering                               0.0420
+company_clean = Databricks                             0.0418
+department = Forward Deployed Engineering              0.0342
+department = Delivery Solutions Architects             0.0317
+department = Field Engineering - FE Direct Regulated   0.0278
+department = Sales                                     0.0253
+desc_len                                               0.0233
+department = Echo                                      0.0192
+department = Engineering & Infra                       0.0187
+department = Dev                                       0.0161
+
+====================================================================================================
+4. GRADIENT BOOSTING AGAINST ADABOOST (same features, same split, same test rows)
+AdaBoost refitted through role_adaboost.fit_tabular with its saved CV curve (role_adaboost.py saves no per-posting predictions): learning_rate 1, 750 stumps; test accuracy 0.8664, matching the published 0.8664
+                  test accuracy macro F1 recall FD recall Sol recall SWE train accuracy    gap correct (of 232)
+gradient boosting        0.9224   0.8941    0.7576     0.8364     0.9931         0.9741 0.0517              214
+AdaBoost                 0.8664   0.8234    0.6970     0.6545     0.9861         0.9213 0.0549              201
+tree 1                   0.9224   0.8955    0.7879     0.8909     0.9653         1.0000 0.0776              214
+gradient boosting vs AdaBoost: 15 test postings separate them; right only by gradient boosting 14, only by AdaBoost 1; net +13 postings = +5.60 accuracy points (one posting = 0.43); exact McNemar p = 0.001
+  by role family (right only by gradient boosting vs only by AdaBoost): FD 2 vs 0; Sol 10 vs 0; SWE 2 vs 1
+gradient boosting vs tree 1: 10 test postings separate them; right only by gradient boosting 5, only by tree 1 5; net +0 postings = +0.00 accuracy points (one posting = 0.43); exact McNemar p = 1.000
+  by role family (right only by gradient boosting vs only by tree 1): FD 0 vs 1; Sol 1 vs 4; SWE 4 vs 0
+AdaBoost vs tree 1: 25 test postings separate them; right only by AdaBoost 6, only by tree 1 19; net -13 postings = -5.60 accuracy points (one posting = 0.43); exact McNemar p = 0.015
+  by role family (right only by AdaBoost vs only by tree 1): FD 0 vs 3; Sol 1 vs 14; SWE 5 vs 2
+(exact McNemar p: the chance of a split at least this uneven among the postings the two models disagree on, if neither model were better)
+
+AdaBoost's feature importance, for comparison:
+feature importance (share of the weighted impurity decrease across all stumps); 61 of 222 encoded columns are used by at least one stump
+by input column: department 0.778, company_clean 0.092, location_clean 0.076, salary_annual_min 0.024, desc_len 0.017, salary_annual_max 0.012
+top 15 encoded columns:
+department = Forward Deployed Engineering       0.0820
+department = Professional Services Operations   0.0641
+department = Field Engineering - BIF            0.0419
+location_clean = Brazil                         0.0409
+department = Delta                              0.0394
+department = Engineering & Infra                0.0386
+department = Engineering                        0.0365
+department =  Field Engineering - Indirect      0.0350
+department = Echo                               0.0293
+department = Engineering - Pipeline             0.0286
+department = Field Engineering - Other          0.0281
+department = Dev                                0.0244
+department = Modeling                           0.0243
+salary_annual_min                               0.0239
+department = Enterprise Sales                   0.0231
+
+====================================================================================================
+5. CHECKS
+a. split
+  training 927, test 232; job IDs equal to the split as role_adaboost.main draws it: training True, test True
+  test job IDs also in training: 0
+  ab_train_sample.csv rows in this training set: 10 of 10; ab_test_sample.csv rows in this test set: 10 of 10
+  AdaBoost refitted on this split reproduces its published test accuracy 0.8664: True
+b. encoded columns
+  gradient boosting 222; AdaBoost 222; expected 222; all equal: True
+d. selection neighbourhood
+  selected: learning_rate 0.1, max_depth 3, 102 rounds (306 trees); CV accuracy 0.9245 (sd 0.0329); training folds 0.9744
+    neighbouring learning rates (same depth and rounds): 0.05 0.9115, 0.1 0.9245, 0.25 0.9180
+    neighbouring depths (same learning rate and rounds): depth 2 0.9126, depth 3 0.9245
+    neighbouring round counts (same learning rate and depth): 2 0.6224, 52 0.9115, 77 0.9202, 92 0.9234, 102 0.9245, 112 0.9234, 127 0.9212, 152 0.9212, 202 0.9158
+    within 50 rounds either side: CV accuracy ranges 0.9115 to 0.9245, mean 0.9204; 77 of 101 round counts within 0.005 of the selected value
+e. confusion matrix
+  confusion matrix row sums {'forward_deployed': 33, 'solutions': 55, 'software_eng': 144}; test support {'forward_deployed': 33, 'solutions': 55, 'software_eng': 144}; equal: True
+  accuracy from the matrix 214/232 = 0.9224; reported 0.9224; equal: True

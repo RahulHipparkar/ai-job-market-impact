@@ -16,7 +16,7 @@ https://rahulhipparkar.github.io/ai-job-market-impact/
 - Clustering (k-means and hierarchical) and PCA — complete
 - Naive Bayes (multinomial and Bernoulli) and decision trees — complete
 - Regression (linear and logistic) and AdaBoost — complete
-- Gradient boosting, XGBoost and the conclusions — to come
+- Gradient boosting, XGBoost and the conclusions — complete
 
 ## Data sources
 
@@ -44,10 +44,12 @@ Issues are flagged in columns rather than dropped. Each cleaning script writes a
 data/       raw, interim and processed tables, the pay ranges read from posting text (module4/),
             plus small committed samples
 src/        fetch and clean scripts, clustering, PCA, Naive Bayes, decision tree, regression and AdaBoost
-            modules, the pay-range extraction, figure and sample scripts, and the shared plot style
+            modules, gradient boosting (role_gbm.py) and XGBoost (role_xgb.py), the pay-range extraction,
+            figure and sample scripts (among them make_module5_samples.py, make_module5_concept_figures.py
+            and make_conclusions_figures.py), and the shared plot style
 notebooks/  01_data_prep_eda.ipynb, the exploratory pass, 02_clustering_pca.ipynb, clustering and PCA,
-            03_naive_bayes_dt.ipynb, Naive Bayes and decision trees, and 04_regression_adaboost.ipynb,
-            regression and AdaBoost
+            03_naive_bayes_dt.ipynb, Naive Bayes and decision trees, 04_regression_adaboost.ipynb,
+            regression and AdaBoost, and 05_gradient_boosting_xgboost.ipynb, gradient boosting and XGBoost
 figures/    charts and thumbnails used by the site
 site/       Quarto source for the website
 docs/       rendered site, served by GitHub Pages
@@ -136,9 +138,28 @@ The Module 4 sample tables and explanatory figures on the site come from two mor
 - `src/make_module4_samples.py` — writes samples of the linear regression, logistic regression and AdaBoost inputs, and of each side of the training and test split, to `data/samples/` and draws them as PNG tables.
 - `src/make_module4_concept_figures.py` — the two explanatory figures on each of the Regression and AdaBoost pages, drawn from small made-up data.
 
+Module 5 fits gradient boosting and XGBoost to the same postings, features and split as AdaBoost's tabular model. Both scripts read Module 4's `results/adaboost_cv_curve.csv`, and `role_xgb.py` also reads the curve `role_gbm.py` writes and the training sample `make_module5_samples.py` writes, so run them in this order:
+
+```
+python src/role_gbm.py
+python src/make_module5_samples.py
+python src/role_xgb.py
+```
+
+- `src/role_gbm.py` — gradient boosting on the decision tree features of Module 3, with the learning rate, tree depth and number of rounds tuned together by cross-validation, recording the accuracy after every round, and the selected model compared posting by posting with AdaBoost and with the Module 3 decision tree on all the tabular columns. It writes `results/gbm_report.txt`, `results/gbm_cv_curve.csv` and the gradient boosting result charts to `figures/`. The tuning grid takes about three minutes.
+- `src/make_module5_samples.py` — writes samples of the gradient boosting and XGBoost inputs, and of each side of the training and test split, to `data/samples/` and draws them as PNG tables.
+- `src/role_xgb.py` — XGBoost on the same features. Every combination of depth, learning rate and the two penalties (`reg_lambda` and `gamma`) is fitted on the training postings minus a validation slice, with XGBoost's early stopping choosing the number of rounds for each on that slice; the combination with the most validation postings right at its stopping round (ties go to the lower validation log loss) is then refitted on all the training postings for that many rounds. It also builds a comparison table of nine models on the same test postings, refitting the earlier modules' models it includes and adding a multinomial logistic regression on the masked description text. It writes `results/xgb_report.txt`, `results/xgb_cv_curve.csv` and the XGBoost result charts to `figures/`. The tuning grid takes about two minutes, and a full run about two and a half.
+
+Then run `notebooks/05_gradient_boosting_xgboost.ipynb` with the same kernel. It loads the two saved curves, and XGBoost's early-stopping table from `results/xgb_report.txt`, instead of repeating the tuning, so it runs in about half a minute. Setting `RUN_GRID_SEARCH = True` in its first code cell re-runs both grids in full, which adds about five minutes. It prints every result and draws the result charts without saving them; the two scripts above write the reports and the figures.
+
+The Module 5 explanatory figures on the site, and the two figures on the Conclusions page, come from two more scripts:
+
+- `src/make_module5_concept_figures.py` — the two explanatory figures on each of the Gradient Boosting and XGBoost pages, drawn from small made-up data, with the XGBoost leaf outputs, split gains and pruning thresholds checked against XGBoost itself.
+- `src/make_conclusions_figures.py` — the two figures on the Conclusions page, drawn with plain labels from the same data as two of the Data Prep & EDA figures.
+
 ## What is not in the repository
 
-`data/raw/` and `data/interim/` are gitignored, along with three processed files that are too large to track: `hn_postings.csv` (125 MB), `hn_clean.csv` (177 MB) and `indeed_metro.csv` (112 MB). The fetch and clean scripts regenerate all of them. Small raw and cleaned samples of every source are committed in `data/samples/`, so the shape of the data can be seen without downloading anything. Among them, `ats_raw_sample.csv` and `indeed_sector_raw_sample.csv` are the 20-row raw samples linked from the Clustering, PCA, Naive Bayes and Decision Trees pages. `clustering_input_sample.csv` and `pca_input_sample.csv` show ten rows of the matrices the clustering and PCA are run on, and `clustering_before_sample.csv` and `pca_before_sample.csv` show the same rows before TF-IDF and standardising. `nb_input_sample.csv`, `nb_train_sample.csv` and `nb_test_sample.csv` show ten rows each of the Naive Bayes input and of its training and test sets, and `dt_input_sample.csv`, `dt_train_sample.csv` and `dt_test_sample.csv` do the same for the decision trees. `reg_input_sample.csv`, `reg_train_sample.csv` and `reg_test_sample.csv` show ten rows each of the linear regression input and of its training and test sets, and `reg_logistic_sample.csv` ten rows of the logistic regression input. `ab_input_sample.csv` shows the one-hot encoding step for AdaBoost, and `ab_train_sample.csv` and `ab_test_sample.csv` show encoded training and test rows.
+`data/raw/` and `data/interim/` are gitignored, along with three processed files that are too large to track: `hn_postings.csv` (125 MB), `hn_clean.csv` (177 MB) and `indeed_metro.csv` (112 MB). The fetch and clean scripts regenerate all of them. Small raw and cleaned samples of every source are committed in `data/samples/`, so the shape of the data can be seen without downloading anything. Among them, `ats_raw_sample.csv` and `indeed_sector_raw_sample.csv` are the 20-row raw samples linked from the Clustering, PCA, Naive Bayes and Decision Trees pages. `clustering_input_sample.csv` and `pca_input_sample.csv` show ten rows of the matrices the clustering and PCA are run on, and `clustering_before_sample.csv` and `pca_before_sample.csv` show the same rows before TF-IDF and standardising. `nb_input_sample.csv`, `nb_train_sample.csv` and `nb_test_sample.csv` show ten rows each of the Naive Bayes input and of its training and test sets, and `dt_input_sample.csv`, `dt_train_sample.csv` and `dt_test_sample.csv` do the same for the decision trees. `reg_input_sample.csv`, `reg_train_sample.csv` and `reg_test_sample.csv` show ten rows each of the linear regression input and of its training and test sets, and `reg_logistic_sample.csv` ten rows of the logistic regression input. `ab_input_sample.csv` shows the one-hot encoding step for AdaBoost, and `ab_train_sample.csv` and `ab_test_sample.csv` show encoded training and test rows. Gradient boosting and XGBoost read exactly the data AdaBoost reads, so `gb_input_sample.csv`, `gb_train_sample.csv` and `gb_test_sample.csv`, and `xgb_input_sample.csv`, `xgb_train_sample.csv` and `xgb_test_sample.csv`, hold the same ten postings, encoded the same way, under each model's own name.
 
 ## Course
 

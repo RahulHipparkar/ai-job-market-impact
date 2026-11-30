@@ -371,15 +371,759 @@ ul.task-list li input[type="checkbox"] {
 
 <section id="overview" class="level2">
 <h2 class="anchored" data-anchor-id="overview">Overview</h2>
+<p>XGBoost, short for extreme gradient boosting, is a widely used library for the gradient boosting method of the <a href="./gradientboosting.html">previous page</a>. It builds the same running sum of small trees, each fitted to the negative gradient of the loss and added at a learning rate, and it adds three things this page looks at. Its objective is the loss plus a penalty on the complexity of every tree: γ (gamma) for each leaf the tree has, plus ½λ (lambda) times the sum of its squared leaf outputs. It uses the second derivative of the loss as well as the first, so that each leaf’s output is the sum of the negative gradients in it divided by the sum of the second derivatives plus λ. And it can stop adding trees by itself, by watching the loss on postings it is not fitted on. It also has engineering for speed on large data, such as a faster approximate split search, which makes little difference at the size of this project.</p>
+<p>With squared-error loss, as in the example below, each point’s negative gradient is its residual and its second derivative is 1. A leaf’s output is then its residual sum divided by its number of points plus λ. At λ = 0 that is the mean residual, the gradient boosting leaf exactly; a larger λ pulls every leaf towards zero, and pulls hardest on leaves that rest on few points.</p>
+<p>γ works on the shape of the trees instead. A split’s gain is how much it lowers the loss, and XGBoost removes any split whose gain is below γ, so a larger γ leaves fewer splits and smaller trees. With λ = 0 and γ = 0 neither penalty is in force.</p>
+<p>Early stopping uses a validation set, postings held back from the trees. After each round the loss on those postings is checked, and training stops once it has not reached a new lowest for a set number of rounds, called the patience. The model then keeps the trees up to the round with the lowest validation loss, not all the rounds it grew.</p>
+<p>The two penalties trade some fit to the training data for smaller leaf outputs and fewer splits. Whether that trade pays off depends on the data, and the Results below tune both on this project’s postings.</p>
+<p>The example of the gradient boosting page shows what each mechanism does: the same 20 made-up points, the same three one-split trees, squared-error loss and learning rate 0.5, now fitted with XGBoost itself. The first table follows tree 1’s two leaves as λ grows, beside a made-up leaf of only 2 points with the same mean residual. XGBoost stores each leaf’s output already multiplied by the learning rate, so its values in the last column are divided by 0.5 before they are compared.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Leaf</th>
+<th>λ</th>
+<th>Residual sum ÷ (points + λ)</th>
+<th>Leaf output</th>
+<th>xgboost (float32)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>tree 1, x &lt; 10.5</td>
+<td>0</td>
+<td>21.8 ÷ (10 + 0)</td>
+<td>2.18</td>
+<td>1.09000003 ÷ 0.5 = 2.18000006</td>
+</tr>
+<tr class="even">
+<td>tree 1, x &gt; 10.5</td>
+<td>0</td>
+<td>−21.8 ÷ (10 + 0)</td>
+<td>−2.18</td>
+<td>−1.08999991 ÷ 0.5 = −2.17999982</td>
+</tr>
+<tr class="odd">
+<td>tree 1, x &lt; 10.5</td>
+<td>1</td>
+<td>21.8 ÷ (10 + 1)</td>
+<td>109/55</td>
+<td>0.990909159 ÷ 0.5 = 1.98181832</td>
+</tr>
+<tr class="even">
+<td>tree 1, x &gt; 10.5</td>
+<td>1</td>
+<td>−21.8 ÷ (10 + 1)</td>
+<td>−109/55</td>
+<td>−0.99090904 ÷ 0.5 = −1.98181808</td>
+</tr>
+<tr class="odd">
+<td>tree 1, x &lt; 10.5</td>
+<td>10</td>
+<td>21.8 ÷ (10 + 10)</td>
+<td>1.09</td>
+<td>0.545000017 ÷ 0.5 = 1.09000003</td>
+</tr>
+<tr class="even">
+<td>tree 1, x &gt; 10.5</td>
+<td>10</td>
+<td>−21.8 ÷ (10 + 10)</td>
+<td>−1.09</td>
+<td>−0.544999957 ÷ 0.5 = −1.08999991</td>
+</tr>
+<tr class="odd">
+<td>made-up 2-point leaf</td>
+<td>0</td>
+<td>4.36 ÷ (2 + 0)</td>
+<td>2.18</td>
+<td>not fitted</td>
+</tr>
+<tr class="even">
+<td>made-up 2-point leaf</td>
+<td>1</td>
+<td>4.36 ÷ (2 + 1)</td>
+<td>109/75</td>
+<td>not fitted</td>
+</tr>
+<tr class="odd">
+<td>made-up 2-point leaf</td>
+<td>10</td>
+<td>4.36 ÷ (2 + 10)</td>
+<td>109/300</td>
+<td>not fitted</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>At λ = 0 tree 1’s leaves are ±2.18, the gradient boosting values. Each leaf keeps the fraction (points) / (points + λ) of that output: the 10-point leaves keep 10/11 of it at λ = 1, giving 109/55, about 1.98, and half of it at λ = 10, giving 1.09. The 2-point leaf keeps 2/3 at λ = 1, about 1.45, and only a sixth at λ = 10, about 0.36. The same λ shrinks the small leaf much more, because λ is added to the number of points: beside 2 points a λ of 10 multiplies the divisor by six, beside 10 points it only doubles it. XGBoost’s own leaves match the formula to the precision it stores them in. The second table gives the gain of each of the three splits at λ = 0.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tree</th>
+<th>Split</th>
+<th>Left: residual sum, points</th>
+<th>Right: residual sum, points</th>
+<th>Gain = L²/nL + R²/nR − (L + R)²/n</th>
+<th>With the paper’s ½</th>
+<th>xgboost’s reported gain</th>
+<th>xgboost prunes the split once</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>x &lt; 10.5</td>
+<td>21.8, 10</td>
+<td>−21.8, 10</td>
+<td>475.24/10 + 475.24/10 − 0/20 = 95.048</td>
+<td>47.524</td>
+<td>95.0479965</td>
+<td>γ &gt; 95.048 (kept at 95.047, gone at 95.049)</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>x &lt; 8.5</td>
+<td>11.4, 8</td>
+<td>−11.4, 12</td>
+<td>129.96/8 + 129.96/12 − 0/20 = 27.075</td>
+<td>13.5375</td>
+<td>27.0750046</td>
+<td>γ &gt; 27.075 (kept at 27.074, gone at 27.076)</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>x &lt; 12.5</td>
+<td>6.96, 12</td>
+<td>−6.96, 8</td>
+<td>48.4416/12 + 48.4416/8 − 0/20 = 10.092</td>
+<td>5.046</td>
+<td>10.092001</td>
+<td>γ &gt; 10.092 (kept at 10.091, gone at 10.093)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Each round’s residuals add up to zero, so the last term is zero here, and a split’s gain is the squared residual sum on each side divided by its number of points. Tree 1’s split, with +21.8 on one side and −21.8 on the other, gains 95.048, tree 2’s gains 27.075 and tree 3’s 10.092. The XGBoost paper writes this gain with ½ in front, which halves it, but XGBoost itself compares the full value with γ. Fitted on these points, each split survived a γ of half its gain and a γ just below its full gain, and disappeared once γ passed the full gain. So in XGBoost γ = 20 removes tree 3’s split, γ = 60 removes tree 2’s as well, and tree 1’s split survives until γ is above 95.048. A γ read off the paper’s formula would be half the value XGBoost needs. The last table follows early stopping on the same points.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Round</th>
+<th>Validation mean squared error</th>
+<th>Rounds since the lowest</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>12</td>
+<td><strong>1.2711</strong></td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>13</td>
+<td>1.2760</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>14</td>
+<td>1.3117</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td>15</td>
+<td>1.2719</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td>16</td>
+<td>1.3298</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td>17</td>
+<td>1.3553</td>
+<td>5</td>
+</tr>
+<tr class="odd">
+<td>18</td>
+<td>1.3640</td>
+<td>6</td>
+</tr>
+<tr class="even">
+<td>19</td>
+<td>1.3300</td>
+<td>7</td>
+</tr>
+<tr class="odd">
+<td>20</td>
+<td>1.3778</td>
+<td>8</td>
+</tr>
+<tr class="even">
+<td>21</td>
+<td>1.3480</td>
+<td>9</td>
+</tr>
+<tr class="odd">
+<td>22</td>
+<td>1.3780</td>
+<td>10</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Here the trees are fitted on the 20 points, and the loss is watched on 500 new made-up points from the same curve, with a patience of 10 rounds. The validation error is lowest after round 12, at 1.2711, the same lowest held-out error as on the gradient boosting page at this learning rate, because with λ = 0 and γ = 0 XGBoost grows the same trees there. In the 10 rounds after it the error never falls below 1.2711. Round 15 comes within a thousandth of it, but does not go below it, so the count keeps running. When the count reaches 10, at round 22, training stops, and the model keeps the first 12 trees; the last 10 were grown only to show that they were not needed. A larger patience gives the error longer to recover after a rise, and a smaller one stops sooner.</p>
+<p>This project uses XGBoost on the same task as the <a href="./dectrees.html">Decision Trees</a>, <a href="./adaboost.html">AdaBoost</a> and <a href="./gradientboosting.html">Gradient Boosting</a> pages: sorting job postings into the three role families, forward deployed engineering, solutions roles and software engineering, from the same facts about each posting that tree 1 used. That makes all four tree methods a like-for-like comparison. As on the gradient boosting page, the model is a classifier with log loss: it keeps three running scores for each posting, one per role family, turns them into probabilities with the softmax function, and fits one tree per family each round. The second derivative of the log loss is below 1 for every posting, so the sum of second derivatives in a leaf is smaller than its number of postings, and the same λ shrinks the classifier’s leaves more than the example’s. Early stopping needs postings the trees are not fitted on, so a validation slice is taken from the training postings, and the test postings stay untouched until the end. The first figure below shows the two penalties on the example, and the second the early-stopping procedure beside the three sets of postings this page uses.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/xgb_concept_1.png" class="img-fluid figure-img" alt="Two panels. Left: leaf output against λ from 0 to 20 for three leaves: tree 1's left leaf, 10 points with residual sum 21.8, a solid teal curve falling from 2.18 to 1.09 at λ = 10; its right leaf, a dashed teal curve rising from −2.18 to −1.09; and a made-up 2-point leaf with residual sum 4.36, an ochre curve falling from 2.18 to 0.36 at λ = 10. Dotted lines mark λ = 1, the default, and λ = 10, and a note says that at λ = 10 the 10-point leaves keep 1/2 of their output and the 2-point leaf 1/6. Right: bars of the gain of each of the three splits at λ = 0, 95.048 for tree 1's split at x = 10.5, 27.075 for tree 2's at x = 8.5 and 10.092 for tree 3's at x = 12.5, with dashed ochre lines at γ = 20, labelled split 3 pruned, and γ = 60, labelled splits 2 and 3 pruned. A subtitle gives the gain formula, L²/(nL + λ) + R²/(nR + λ) − (L + R)²/(n + λ)."></p>
+<figcaption>XGBoost’s two penalties on the 20 made-up points and three one-split trees of the gradient boosting page. Left: a leaf’s output is its residual sum divided by its number of points plus λ, so a larger λ pulls every leaf towards zero, and a leaf built on 2 points much faster than one built on 10: at λ = 10, tree 1’s 10-point leaves keep half their output, and the made-up 2-point leaf a sixth. Right: the gain of each split at λ = 0, in the form XGBoost compares with γ; a split whose gain is below γ is removed, so γ = 20 removes tree 3’s split and γ = 60 removes tree 2’s and 3’s. These gains are sums of squared errors on made-up numbers, on a different scale from the log-loss gains of the classifier on this page, so the γ values here are not comparable with the ones tuned in the Results.</figcaption>
+</figure>
+</div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/xgb_concept_2.png" class="img-fluid figure-img" alt="Two panels. Left: validation mean squared error on 500 made-up points against rounds 1 to 22, an indigo line with a dot for each round, falling from about 2.4 after round 1 to its lowest, 1.2711, at round 12, marked with a star and labelled as the round kept. The 10 rounds after it are shaded and numbered 1 to 10 above the line, none lower than round 12, and a vertical line at round 22 is labelled training stops. Right: a vertical bar of this page's postings, 741 in indigo that the trees are fitted on and 186 in ochre whose loss early stopping watches, bracketed together as the 927 training postings, with 232 test postings in grey set apart above them, and a note that the model is then refitted on all 927 for the number of rounds kept."></p>
+<figcaption>Early stopping on the same made-up example, with a patience of 10 rounds. Left: the error on 500 new made-up points is lowest after round 12 and does not go below that in the next 10 rounds, so training stops at round 22 and the model keeps the first 12 trees. Right: on this page’s postings, the 927 training postings are split into 741 the trees are fitted on and 186 whose loss early stopping watches, and the 232 test postings are kept apart and scored once, at the end.</figcaption>
+</figure>
+</div>
 </section>
-<section id="data" class="level2">
-<h2 class="anchored" data-anchor-id="data">Data</h2>
+<section id="data-preparation" class="level2">
+<h2 class="anchored" data-anchor-id="data-preparation">Data Preparation</h2>
+<p>XGBoost is supervised, so like the other tree methods it can only learn from labelled data. Every posting needs its role family attached, because each round measures how far the model’s probabilities are from the right family, and a posting without a label gives it nothing to learn from and nothing to check against. The labels and the 1,159 postings are the same as on the Decision Trees, AdaBoost and Gradient Boosting pages: 721 software_eng, 275 solutions and 163 forward_deployed. The job title, the seniority level and the flag for repeated copies are never used as features, because the label is read from the title.</p>
+<p>XGBoost uses the same split as the other models, so its results can be compared posting by posting: 927 training postings (80%) and 232 test postings (20%), stratified so that each role family has the same share in both. Early stopping also needs postings that the trees are not fitted on, so the training postings were split again, stratified the same way, into 741 that the trees are fitted on (80%) and a validation slice of 186 (20%), whose loss early stopping watches: 104 forward_deployed, 176 solutions and 461 software_eng postings in the first, and 26, 44 and 116 in the second. The three sets are disjoint, and this was checked by job ID. The test postings play no part in tuning. Once the depth, the learning rate, the two penalties and the number of rounds had been chosen on the validation slice, the model was refitted on all 927 training postings for that number of rounds and scored once on the test postings. If test postings had been used to choose the stopping round, the model would have been graded partly on postings it was tuned on, and its accuracy would look better than it really is.</p>
+<p>The model sees exactly the data AdaBoost and gradient boosting saw: the nine features of tree 1, four categories, which are the department, the company, the location and the working arrangement, and five numbers, which are the bottom and top of the yearly salary range, the length of the description in characters, the number of locations listed and whether more than one location is listed. The four category columns were one-hot encoded: each category becomes its own column, which is 1 for postings in that category and 0 for all others (first table below). A missing category was given its own value, “missing”, before encoding, a missing number was filled with the median of the training postings, and an extra 0/1 column marks postings with no salary. After encoding, the nine columns become 222. The encoded table is mostly zeros: on the 927 training postings, only 8,218 of its 205,794 entries, 4.0%, are not zero, so the encoder stores it in a compact form that keeps only the non-zero entries. XGBoost reads an entry left out of that form as a missing value, not as 0, which would have turned 96% of the table into missing values. The table was therefore passed to XGBoost in full, so that a 0 is a 0, as it is for tree 1, AdaBoost and gradient boosting.</p>
+<div class="sample-figure">
+<p><img src="figures/samples/xgb_input_sample.png" class="img-fluid" alt="Table of 10 postings with a shortened job ID, the working arrangement, four 0/1 columns for hybrid, missing, onsite and remote, the company, and six 0/1 columns for Anthropic, Databricks, Harvey, OpenAI, Palantir and Perplexity. Every row has exactly one 1 among the working-arrangement columns and one among the company columns."></p>
+<p>One-hot encoding: ten of the 1,159 postings, with the working arrangement and the company beside the 0/1 columns they become. Each posting has a 1 in the column for its own category and 0 in the others. All four working-arrangement columns are shown, but only 6 of the 19 company columns, the ones these ten postings use. Job IDs are shortened in this image, and the linked file has them in full. XGBoost sees exactly the data gradient boosting saw, so these are the same ten postings, in the same order, as on the <a href="./gradientboosting.html">Gradient Boosting</a> page, and before encoding, with all nine of tree 1’s features, they appear in the first table on the <a href="./dectrees.html">Decision Trees</a> page.</p>
+</div>
+<div class="sample-figure">
+<p><img src="figures/samples/xgb_train_sample.png" class="img-fluid" alt="Table of 10 training postings, five software_eng, four solutions and one forward_deployed, with a shortened job ID, the role family and ten numeric columns: minimum and maximum salary, description length, location count, a multi-location flag, a salary-missing flag and four 0/1 columns for a missing working arrangement, San Francisco, Databricks and hybrid. Eight rows have no salary and show the medians 226,000 and 380,000 with the salary-missing flag set to 1."></p>
+<p>Training set: ten of the 927 training postings as the trees receive them, after encoding and filling in missing values. The table shows the five number columns, the 0/1 column for a missing salary and 4 of the 216 one-hot columns, the four that are 1 for the most training postings. Eight of these ten postings have no salary, so their salary columns hold the training medians, $226,000 and $380,000. Two of the ten, the first and the seventh rows, both solutions postings, fall in the validation slice, so the trees chosen by early stopping were fitted on the other eight; the final model, refitted on all 927 training postings, uses all ten.</p>
+</div>
+<div class="sample-figure">
+<p><img src="figures/samples/xgb_test_sample.png" class="img-fluid" alt="Table of 10 test postings with the same columns as the training table, including two forward_deployed postings, one with a salary of 135,000 to 145,000 and one with the median values 226,000 and 380,000, two solutions postings and six software_eng postings."></p>
+<p>Test set: ten of the 232 test postings, encoded with the categories and medians learned from the training set. None of their job IDs is in the training set or the validation slice, and their labels are only used to score the predictions.</p>
+</div>
+<p><strong>Data files</strong></p>
+<ul>
+<li>Raw data: job postings collected from company job boards with the <a href="https://apify.com/scrapesage/multi-ats-job-scraper">Apify multi-ATS job scraper</a>, using <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/fetch_apify.py">fetch_apify.py</a>. The full raw files are about 64 MB and are not stored in the repository, so a <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_raw_sample.csv">20-row raw sample</a> is linked instead.</li>
+<li>Clean data: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/processed/ats_final.csv">ats_final.csv</a>, the 4,294 cleaned postings this page starts from, before repeated copies are removed and the three role families are selected.</li>
+<li>Input sample before encoding: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/dt_input_sample.csv">dt_input_sample.csv</a>, the same ten postings with their role family and the nine features before the categories are encoded and missing values filled, shown in the first table on the Decision Trees page.</li>
+<li>One-hot encoding sample (before and after): <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/xgb_input_sample.csv">xgb_input_sample.csv</a>, shown in the first table above.</li>
+<li>Training set sample: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/xgb_train_sample.csv">xgb_train_sample.csv</a>, shown in the second table above.</li>
+<li>Test set sample: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/xgb_test_sample.csv">xgb_test_sample.csv</a>, shown in the third table above.</li>
+</ul>
 </section>
 <section id="code" class="level2">
 <h2 class="anchored" data-anchor-id="code">Code</h2>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>File</th>
+<th>What it does</th>
+<th>Language</th>
+<th>Main packages</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/role_xgb.py">role_xgb.py</a></td>
+<td>Takes a validation slice of 186 postings from the 927 training postings, tunes the depth, the learning rate, λ and γ on that slice, with XGBoost’s early stopping choosing the number of rounds for each, refits the selected setting on all 927 training postings, scores it once on the test postings, compares it posting by posting with gradient boosting, AdaBoost and tree 1, refits the models in the comparison table, fits the multinomial logistic regression, draws the result charts and writes a <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/results/xgb_report.txt">results report</a> and the <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/results/xgb_cv_curve.csv">validation curves</a>. A full run takes about two and a half minutes.</td>
+<td>Python 3.12</td>
+<td>xgboost, scikit-learn, pandas, numpy, scipy, matplotlib</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/role_gbm.py">role_gbm.py</a></td>
+<td>Supplies gradient boosting’s learning rates and round limit for the grid, and refits the selected gradient boosting model for the comparisons.</td>
+<td>Python 3.12</td>
+<td>scikit-learn, pandas, numpy, scipy, matplotlib</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/role_adaboost.py">role_adaboost.py</a></td>
+<td>Scores every model the same way and compares them posting by posting, and refits AdaBoost, tree 1, tree 4 and the two Naive Bayes models for the comparison table.</td>
+<td>Python 3.12</td>
+<td>scikit-learn, pandas, numpy, scipy, matplotlib</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/role_dt.py">role_dt.py</a></td>
+<td>Supplies tree 1’s features and its encoding and missing-value pipeline, so that XGBoost sees exactly the same data as the other tree methods, and adds each one-hot column’s importance back to the feature it came from.</td>
+<td>Python 3.12</td>
+<td>scikit-learn, pandas, numpy, matplotlib, seaborn</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/text_nb.py">text_nb.py</a></td>
+<td>Loads the 1,159 postings, makes the training and test split and the cross-validation folds that every model shares, and builds the masked description text that the text models read.</td>
+<td>Python 3.12</td>
+<td>scikit-learn, pandas, numpy, matplotlib, seaborn</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/regression_models.py">regression_models.py</a></td>
+<td>Supplies the grid of C values that the multinomial logistic regression is tuned over, the same grid as for the logistic regression on the Regression page.</td>
+<td>Python 3.12</td>
+<td>scikit-learn, pandas, numpy, scipy, matplotlib, seaborn</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/plotstyle.py">plotstyle.py</a></td>
+<td>Sets the shared chart style and colours, and saves each chart with a thumbnail.</td>
+<td>Python 3.12</td>
+<td>matplotlib</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_module5_samples.py">make_module5_samples.py</a></td>
+<td>Saves the small samples of the gradient boosting and XGBoost data shown on these pages and draws them as table images. The data is the same, so the samples are the same ten postings.</td>
+<td>Python 3.12</td>
+<td>pandas, numpy, scikit-learn, matplotlib</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_module5_concept_figures.py">make_module5_concept_figures.py</a></td>
+<td>Draws the explanatory figures in the Overview from small made-up data, works out the Overview tables, and checks the leaf outputs, split gains and pruning thresholds against XGBoost itself.</td>
+<td>Python 3.12</td>
+<td>matplotlib, numpy, scikit-learn, xgboost, Pillow</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/notebooks/05_gradient_boosting_xgboost.ipynb">05_gradient_boosting_xgboost.ipynb</a></td>
+<td>Runs the gradient boosting steps and then the XGBoost steps from start to end, then compares the models in the comparison table on the same test postings, printing every result and drawing the result figures without saving them. It loads the saved tuning results instead of repeating the tuning, which takes about five minutes and sits in two cells that only run when switched on.</td>
+<td>Python 3.12 (Jupyter)</td>
+<td>xgboost, scikit-learn, pandas, numpy, scipy, matplotlib</td>
+</tr>
+</tbody>
+</table>
+</div>
 </section>
 <section id="results" class="level2">
 <h2 class="anchored" data-anchor-id="results">Results</h2>
+<p>XGBoost was tuned on the training postings only, with early stopping on the validation slice of 186 postings. Every combination of depth 1, 2, 3 and 6, learning rate 0.025, 0.05, 0.1, 0.25 and 0.5, λ 0, 1 and 10, and γ 0, 0.5 and 2, 180 combinations in all, was fitted on the other 741 training postings, with early stopping watching the validation log loss with a patience of 50 rounds, up to 1,500 rounds. The stopping round is the round with the lowest validation log loss, and each combination was also grown to 1,500 rounds so that its whole validation curve is known (figure 1). The setting chosen is the one that gets the most validation postings right at its stopping round; when two tie, the one with the lower validation log loss there is kept. That was depth 3, learning rate 0.025, λ = 0 and γ = 0, stopping at round 809, so 2,427 trees, three a round, with 170 of the 186 validation postings right (91.4%). Depth 2 with learning rate 0.5 and no penalties also got 170 right, after only 48 rounds, or 144 trees, but its validation log loss was higher, 0.2936 against 0.2791. With 186 validation postings, one posting is worth 0.54 points, so the settings near the top are separated by chance as much as by anything else. Thirteen slow combinations, at small learning rates and shallow depths, had not stopped by the 1,500-round cap; the best of them got 168 right, two fewer than the selected setting. The selected setting was then refitted on all 927 training postings for 809 rounds and scored once on the 232 test postings. As on the earlier pages, always guessing software_eng would be right for 62.1% of test postings, so that is the level any model has to beat. The numbers below refer to the figures further down the page.</p>
+<section id="tuning-the-depth-and-the-learning-rate" class="level3">
+<h3 class="anchored" data-anchor-id="tuning-the-depth-and-the-learning-rate">Tuning the depth and the learning rate</h3>
+<p>The table gives the number of the 186 validation postings that each depth and learning rate gets right at its own stopping round, with neither penalty (λ = 0, γ = 0), with the depth down the side and the learning rate across the top. All 20 lie between 166 and 170, within four postings, or 2.2 points, of each other, and the depth-6 row is the lowest. The learning rate mainly changes how soon early stopping comes: at depth 3 the stopping round is 809 at learning rate 0.025, 372 at 0.05, 184 at 0.1, 64 at 0.25 and 29 at 0.5. Deeper trees stop sooner too; at learning rate 0.1 the stopping round is 810 for depth 1 and 74 for depth 6. Past its stopping round, the selected curve shows what early stopping avoids: by round 1,500 the trees get 99.1% of the 741 postings they are fitted on right, against 96.2% at round 809, while the validation postings right fall from 170 to 165 (figure 1).</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Depth</th>
+<th>rate 0.025</th>
+<th>rate 0.05</th>
+<th>rate 0.1</th>
+<th>rate 0.25</th>
+<th>rate 0.5</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>166</td>
+<td>168</td>
+<td>167</td>
+<td>169</td>
+<td>168</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>169</td>
+<td>169</td>
+<td>169</td>
+<td>169</td>
+<td>170</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><strong>170</strong></td>
+<td>168</td>
+<td>169</td>
+<td>168</td>
+<td>169</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>167</td>
+<td>166</td>
+<td>167</td>
+<td>166</td>
+<td>167</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="the-two-penalties" class="level3">
+<h3 class="anchored" data-anchor-id="the-two-penalties">The two penalties</h3>
+<p>The table gives the average number of validation postings right, across all 20 depths and learning rates, for each combination of λ and γ. It is highest with neither penalty, at 168.1 of 186, and lower for every other combination: 166.8 at λ = 1 and 163.0 at λ = 10 with γ = 0, and 166.9 at γ = 0.5 and 165.5 at γ = 2 with λ = 0. Compared setting by setting, λ = 10 is never above λ = 0: it is lower in 59 of the 60 combinations of depth, learning rate and γ, and equal in one. A non-zero γ does beat γ = 0, at the same λ, for 14 of the 20 depths and learning rates, but half of those wins come only at λ = 10, where γ = 0.5 makes up a little of what λ = 10 loses, and at λ = 0 only three settings gain, all at depth 6, by one or two postings. On these postings neither penalty helped. One likely reason is that early stopping and shallow trees already limit how closely the model can fit the training postings, which leaves the penalties little to add.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>λ</th>
+<th>γ = 0</th>
+<th>γ = 0.5</th>
+<th>γ = 2</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>168.1</td>
+<td>166.9</td>
+<td>165.5</td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td>166.8</td>
+<td>165.5</td>
+<td>164.1</td>
+</tr>
+<tr class="odd">
+<td>10</td>
+<td>163.0</td>
+<td>163.4</td>
+<td>160.8</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="accuracy-and-confusion-matrix" class="level3">
+<h3 class="anchored" data-anchor-id="accuracy-and-confusion-matrix">Accuracy and confusion matrix</h3>
+<p>On the test set, XGBoost labels 91.4% of postings correctly, 212 of the 232, with a macro F1 of 0.877 (figure 2). It misses only 1 of the 144 software engineering postings and finds 46 of the 55 solutions postings and 23 of the 33 forward_deployed ones. Most of its misses on those two classes go to software_eng: 8 solutions postings and 8 forward_deployed ones. When it does predict forward_deployed or solutions, it is nearly always right, in 23 of 25 and 46 of 48 cases. Its test accuracy, 91.4%, matches its accuracy on the validation slice, 170 of 186, also 91.4%. Fitted on all 927 training postings, its training accuracy is 96.1%, and the gap between training and test accuracy, 4.7 points, is the smallest of the tree methods on the same features: 5.2 for gradient boosting, 5.5 for AdaBoost and 7.8 for tree 1.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Test accuracy</th>
+<th>Macro F1</th>
+<th>Recall FD</th>
+<th>Recall Sol</th>
+<th>Recall SWE</th>
+<th>Train accuracy</th>
+<th>Gap</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>XGBoost</td>
+<td>0.9138</td>
+<td>0.8767</td>
+<td>0.6970</td>
+<td>0.8364</td>
+<td>0.9931</td>
+<td>0.9612</td>
+<td>0.0474</td>
+</tr>
+<tr class="even">
+<td><a href="./gradientboosting.html">Gradient boosting</a></td>
+<td>0.9224</td>
+<td>0.8941</td>
+<td>0.7576</td>
+<td>0.8364</td>
+<td>0.9931</td>
+<td>0.9741</td>
+<td>0.0517</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="xgboost-against-gradient-boosting" class="level3">
+<h3 class="anchored" data-anchor-id="xgboost-against-gradient-boosting">XGBoost against gradient boosting</h3>
+<p>On the same features and the same test postings, XGBoost labels 2 fewer postings correctly than gradient boosting, 212 against 214, 91.4% against 92.2%, with a macro F1 of 0.877 against 0.894 (figure 4). The two disagree on only 8 of the 232 test postings: gradient boosting gets 5 of them right and XGBoost 3. An exact McNemar test, which looks only at the postings the two models disagree on, finds that a split this even is entirely consistent with chance (p = 0.727), so the two cannot be told apart on this test set. The table below breaks those 8 postings down by role family: they are level on solutions and software_eng, and gradient boosting’s lead comes from 2 forward_deployed postings. Against <a href="./dectrees.html">tree 1</a>, XGBoost is also 2 postings behind (p = 0.774), and it is 11 postings ahead of <a href="./adaboost.html">AdaBoost</a>, a gap unlikely by chance (p = 0.007).</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Role family</th>
+<th>Right only by XGBoost</th>
+<th>Right only by <a href="./gradientboosting.html">gradient boosting</a></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>forward_deployed (FD)</td>
+<td>0</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td>solutions (Sol)</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td>software_eng (SWE)</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr class="even">
+<td>all</td>
+<td>3</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="what-the-model-relies-on" class="level3">
+<h3 class="anchored" data-anchor-id="what-the-model-relies-on">What the model relies on</h3>
+<p>XGBoost can measure importance in several ways, and they disagree. Total gain adds up the loss reduction of every split on a column, across all 2,427 trees, and the table gives each feature’s share of it, with the one-hot columns added back to the feature they came from; it is the additive form of XGBoost’s gain, which on its own is an average per split. The split count, called weight in XGBoost, counts the splits on a feature instead. By total gain, department is far ahead at 67.7%, against 72.7% for gradient boosting, 77.8% for AdaBoost and 58.8% for tree 1, followed by location at 13.9% and company at 9.4% (figure 3). The single most important column is whether the location is San Francisco, CA, at 12.0% of the total gain. By split count, description length comes second, with 21.6% of all splits, the most of any single column, but only 4.0% of the gain: a number can be split at many different thresholds, so the trees return to it often, but each split on it lowers the loss by only 0.48 on average, against 4.00 for department. Of the 222 encoded columns, 85 are used by at least one split. The four methods measure importance in different ways, so the shares show what each model relies on rather than allowing an exact comparison.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Input column</th>
+<th>Total gain share</th>
+<th>Split-count share</th>
+<th>Average gain per split</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>department</td>
+<td>0.677</td>
+<td>0.442</td>
+<td>4.000</td>
+</tr>
+<tr class="even">
+<td>location_clean</td>
+<td>0.139</td>
+<td>0.111</td>
+<td>3.262</td>
+</tr>
+<tr class="odd">
+<td>company_clean</td>
+<td>0.094</td>
+<td>0.109</td>
+<td>2.252</td>
+</tr>
+<tr class="even">
+<td>desc_len</td>
+<td>0.040</td>
+<td>0.216</td>
+<td>0.483</td>
+</tr>
+<tr class="odd">
+<td>salary_annual_min</td>
+<td>0.022</td>
+<td>0.058</td>
+<td>1.006</td>
+</tr>
+<tr class="even">
+<td>salary_annual_max</td>
+<td>0.021</td>
+<td>0.029</td>
+<td>1.923</td>
+</tr>
+<tr class="odd">
+<td>workplaceType</td>
+<td>0.004</td>
+<td>0.018</td>
+<td>0.616</td>
+</tr>
+<tr class="even">
+<td>salary missing (indicator)</td>
+<td>0.002</td>
+<td>0.008</td>
+<td>0.791</td>
+</tr>
+<tr class="odd">
+<td>location_count</td>
+<td>0.000</td>
+<td>0.009</td>
+<td>0.083</td>
+</tr>
+<tr class="even">
+<td>is_multi_location</td>
+<td>0.000</td>
+<td>0.000</td>
+<td>0.000</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="figure-grid">
+<div class="figure-card">
+  <a href="figures/xgb_val_curve.png">
+    <img src="figures/thumbs/xgb_val_curve.png" alt="Four line charts, for max_depth 1, 2, 3 and 6, of accuracy on the 186 validation postings against boosting rounds on a log scale from 1 to 1,500, all with reg_lambda 0 and gamma 0. In each, five indigo lines for learning rates 0.025 to 0.5, shaded from light to dark, start between 0.624 and 0.860 after one round and peak between 0.898 and 0.919, the larger learning rates sooner, with a dot where early stopping chose each line's round. In the depth-3 panel a star marks the selected setting, learning rate 0.025, stopping at 809 rounds with validation accuracy 0.914, and a dashed line shows its accuracy on the postings it is fitted on rising to about 0.99.">
+  </a>
+  <div class="figure-card-body">
+    <h4 class="anchored">1. Validation accuracy as rounds are added</h4>
+    <p>With neither penalty, every depth and learning rate stops at between 166 and 170 of the 186 validation postings right. The selected setting, depth 3 at learning rate 0.025, stops at round 809 with 170.</p>
+  </div>
+</div>
+
+<div class="figure-card">
+  <a href="figures/xgb_confusion.png">
+    <img src="figures/thumbs/xgb_confusion.png" alt="Three-by-three heatmap of test-set counts with row percentages, true role family on the rows and predicted role family on the columns: forward_deployed 23, 2 and 8; solutions 1, 46 and 8; software_eng 1, 0 and 143. Notes beside it give max_depth 3, learning rate 0.025, reg_lambda 0, gamma 0 and 809 rounds, accuracy 91.4%, macro F1 0.877 and train accuracy 96.1%, against gradient boosting's accuracy of 92.2% and macro F1 of 0.894.">
+  </a>
+  <div class="figure-card-body">
+    <h4 class="anchored">2. Confusion matrix, XGBoost (tree 1's features)</h4>
+    <p>XGBoost gets 91.4% of test postings right. It finds 143 of the 144 software_eng postings, and its main misses are forward_deployed and solutions postings called software_eng, 8 of each.</p>
+  </div>
+</div>
+
+<div class="figure-card">
+  <a href="figures/xgb_importance.png">
+    <img src="figures/thumbs/xgb_importance.png" alt="Two horizontal bar charts. Left: for each input column, its share of total gain in ochre and its share of splits in indigo: department 0.677 and 0.442, location 0.139 and 0.111, company 0.094 and 0.109, description length 0.040 and 0.216, minimum salary 0.022 and 0.058, maximum salary 0.021 and 0.029, working arrangement 0.004 and 0.018, the salary-missing flag 0.002 and 0.008, location count 0.000 and 0.009, and the multi-location flag 0.000 and 0.000. Right: the 15 encoded columns with the largest share of total gain, led by location = San Francisco, CA at 0.120, department = Professional Services Operations at 0.103 and department = Field Engineering - Other at 0.102.">
+  </a>
+  <div class="figure-card-body">
+    <h4 class="anchored">3. Feature importance, by total gain and by split count</h4>
+    <p>Department carries 67.7% of the total gain. Description length is split on more than any single column, in 21.6% of all splits, but carries only 4.0% of the gain, because each split on it lowers the loss by little.</p>
+  </div>
+</div>
+
+<div class="figure-card">
+  <a href="figures/xgb_vs_gb.png">
+    <img src="figures/thumbs/xgb_vs_gb.png" alt="Two panels. Left: grouped bars of accuracy and recall for each role family, gradient boosting against XGBoost: accuracy 0.922 and 0.914, recall for forward_deployed 0.758 and 0.697, for solutions 0.836 and 0.836, and for software_eng 0.993 and 0.993. Right: bars of the test postings only one model gets right, by role family, gradient boosting against XGBoost: forward_deployed 2 and 0, solutions 2 and 2, software_eng 1 and 1, with a net difference of 2 postings and an exact McNemar p of 0.727.">
+  </a>
+  <div class="figure-card-body">
+    <h4 class="anchored">4. XGBoost against gradient boosting</h4>
+    <p>The two are level on solutions and software_eng recall, and gradient boosting finds 2 more forward_deployed postings. They disagree on only 8 test postings, 5 to 3, a gap well within chance (p = 0.727).</p>
+  </div>
+</div>
+</div>
+</section>
+<section id="every-method-on-the-same-test-postings" class="level3">
+<h3 class="anchored" data-anchor-id="every-method-on-the-same-test-postings">Every method on the same test postings</h3>
+<p>The table compares models from every supervised method on this site on the same 232 test postings, all answering the same three-way question. It leaves out the variants other pages built for comparison: trees 2 and 3 of the <a href="./dectrees.html">Decision Trees</a> page, built without the team name, or without the team name and the employer, to measure how much those facts mattered; the entropy versions of its trees, which compare split rules; the Naive Bayes models fitted to the raw or boilerplate-removed text or to the two-way question; and the linear regression, which predicts pay rather than the kind of job. The <a href="./regression.html">Regression</a> page’s logistic regression answers a different, two-way question, forward deployed or not, so its accuracy cannot sit in this table. A multinomial logistic regression was therefore fitted for the three-way question on the same masked description text, with its strength of regularisation, C, chosen by 5-fold cross-validation on the training postings. The chosen C, 100, is the largest value in the Regression page’s grid, but cross-validated accuracy stays between 0.9601 and 0.9623 for larger values as well, so the choice gives up at most 0.0022. Every other model in the table was refitted through its own code and reproduces the accuracy published on its page. The second column says what each model reads: the facts about each posting that tree 1 uses, or the description text with job titles and role names masked.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Features</th>
+<th>Test accuracy</th>
+<th>Macro F1</th>
+<th>Recall FD</th>
+<th>Recall Sol</th>
+<th>Recall SWE</th>
+<th>Right (of 232)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="./naivebayes.html">MultinomialNB</a></td>
+<td>masked text</td>
+<td>0.9138</td>
+<td>0.8648</td>
+<td>0.6970</td>
+<td>0.8364</td>
+<td>0.9931</td>
+<td>212</td>
+</tr>
+<tr class="even">
+<td><a href="./naivebayes.html">BernoulliNB</a></td>
+<td>masked text</td>
+<td>0.9353</td>
+<td>0.9043</td>
+<td>0.7576</td>
+<td>0.8909</td>
+<td>0.9931</td>
+<td>217</td>
+</tr>
+<tr class="odd">
+<td><a href="./dectrees.html">tree 1</a></td>
+<td>tabular</td>
+<td>0.9224</td>
+<td>0.8955</td>
+<td>0.7879</td>
+<td>0.8909</td>
+<td>0.9653</td>
+<td>214</td>
+</tr>
+<tr class="even">
+<td><a href="./dectrees.html">tree 4</a></td>
+<td>masked text</td>
+<td>0.8879</td>
+<td>0.8571</td>
+<td>0.8182</td>
+<td>0.8182</td>
+<td>0.9306</td>
+<td>206</td>
+</tr>
+<tr class="odd">
+<td>multinomial logistic</td>
+<td>masked text</td>
+<td>0.9655</td>
+<td>0.9480</td>
+<td>0.8788</td>
+<td>0.9636</td>
+<td>0.9861</td>
+<td>224</td>
+</tr>
+<tr class="even">
+<td><a href="./adaboost.html">AdaBoost (tabular)</a></td>
+<td>tabular</td>
+<td>0.8664</td>
+<td>0.8234</td>
+<td>0.6970</td>
+<td>0.6545</td>
+<td>0.9861</td>
+<td>201</td>
+</tr>
+<tr class="odd">
+<td><a href="./adaboost.html">AdaBoost (text)</a></td>
+<td>masked text</td>
+<td>0.9224</td>
+<td>0.8905</td>
+<td>0.7879</td>
+<td>0.8909</td>
+<td>0.9653</td>
+<td>214</td>
+</tr>
+<tr class="even">
+<td><a href="./gradientboosting.html">gradient boosting</a></td>
+<td>tabular</td>
+<td>0.9224</td>
+<td>0.8941</td>
+<td>0.7576</td>
+<td>0.8364</td>
+<td>0.9931</td>
+<td>214</td>
+</tr>
+<tr class="odd">
+<td>XGBoost</td>
+<td>tabular</td>
+<td>0.9138</td>
+<td>0.8767</td>
+<td>0.6970</td>
+<td>0.8364</td>
+<td>0.9931</td>
+<td>212</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The multinomial logistic regression on the masked text did best. It labels 224 of the 232 test postings correctly, 96.6%, with a macro F1 of 0.948 and the highest recall for every role family but software_eng, where it finds 142 of 144. The next best is Bernoulli Naive Bayes, also on the masked text, with 217, so the lead is 7 postings, or 3.0 points. The two disagree on 9 postings, and the logistic regression gets 8 of them right; an exact McNemar test makes a split this uneven unlikely by chance (p = 0.039). That p-value is a little optimistic, because the leader was picked after looking at all nine models. The two best models both read the text. The best models on the facts about each posting, tree 1 and gradient boosting, reach 214, 10 postings behind the leader and level with AdaBoost on the text. Two coincidences in the table are worth knowing. The logistic regression’s 96.6% equals the accuracy of the two-way logistic regression on the Regression page, but they are different questions, and they are right on different postings: 222 of their 224 are shared. And XGBoost’s recalls equal Multinomial Naive Bayes’s in every role family, 23, 46 and 143 postings, but the two get different postings right: each gets 10 right that the other misses.</p>
+</section>
+</section>
+<section id="conclusions" class="level2">
+<h2 class="anchored" data-anchor-id="conclusions">Conclusions</h2>
+<p>Adding two brakes to the approach of building many small sets of questions, one that stops any answer from leaning too heavily on a handful of postings and one that drops questions that add little, did not help in sorting job postings. The best settings used neither brake, and without them this version sorted about 91 in every 100 new postings correctly, close to the 92 of the version on the previous page. On these postings, the brakes gave simpler answers at a small cost in accuracy.</p>
+<p>Across every method on the site, the best ones read the words of the job description. A simple method that weighs every word of the description, with job titles and role names removed, sorted about 97 in every 100 new postings correctly, 3 more than the next best, which also read the words. The methods that used only facts such as the team, the company, the place and the pay reached about 92 in every 100 at best.</p>
+<p>Among those facts, the name of the team the employer gives the job remained the strongest clue, and also the one returned to most often. The length of the description came next in how often it was used, but it helped only a little each time.</p>
+<p>For the question of how AI is changing tech hiring, this adds weight to what the earlier pages found: the new forward deployed role is best recognised from what the job asks people to do, not from where or for whom the job is. Reading the descriptions, the best method found 29 of the 33 forward deployed jobs it had not seen before; working only from the team, the place and the pay, the methods found between 23 and 26.</p>
 
 
 </section>

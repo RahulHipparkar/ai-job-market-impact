@@ -34,9 +34,9 @@ From their peak in March 2022 to August 2026, job postings in AI-exposed sectors
 
 - Data preparation and exploratory analysis — complete
 - Clustering and PCA — complete
-- Naive Bayes and decision trees — to come
-- Regression — to come
-- AdaBoost, gradient boosting and XGBoost — to come
+- Naive Bayes and decision trees — complete
+- Regression — complete
+- AdaBoost, gradient boosting and XGBoost — complete
 
 ![Monthly average of Indeed's job postings index for the three AI-exposed sectors and the 44 control sectors, February 2020 to August 2026 (1 February 2020 = 100); the dashed line marks the release of ChatGPT. Source: [Indeed Hiring Lab](https://github.com/hiring-lab/job_postings_tracker).](figures/indeed_sector_divergence.png){fig-alt="Line chart of the Indeed job postings index for AI-exposed and control sectors, 2020 to 2026, with the ChatGPT release marked. Both rise to a 2022 peak, then AI-exposed postings fall to about 70 while control sectors settle near 110."}
 
