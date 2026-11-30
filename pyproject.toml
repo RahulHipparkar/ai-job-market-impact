@@ -12,6 +12,7 @@ dependencies = [
     "scipy>=1.13",
     # machine learning (course baseline: clustering, PCA, NB, DT, SVM, LR, NN)
     "scikit-learn>=1.5",
+    "xgboost>=2.1",
     # visualization
     "matplotlib>=3.9",
     "seaborn>=0.13",
@@ -39,7 +40,6 @@ text = [
 
 # Gradient boosting and model interpretability (Module 4+).
 boost = [
-    "xgboost>=2.1",
     "lightgbm>=4.5",
     "shap>=0.46",
 ]

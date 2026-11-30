@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>GradientBoosting – AI job market impact</title>
+<title>Gradient Boosting – AI job market impact</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -352,7 +352,7 @@ ul.task-list li input[type="checkbox"] {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">GradientBoosting</h1>
+<h1 class="title">Gradient Boosting</h1>
 </div>
 
 
@@ -371,15 +371,570 @@ ul.task-list li input[type="checkbox"] {
 
 <section id="overview" class="level2">
 <h2 class="anchored" data-anchor-id="overview">Overview</h2>
+<p>Gradient boosting is a supervised method that, like <a href="./adaboost.html">AdaBoost</a>, builds an ensemble of small decision trees one after another, each new tree concentrating on what the trees before it got wrong. The difference is in how a new tree is told what was wrong. AdaBoost raises the weights of the examples the last tree got wrong and fits the next tree to those weights. Gradient boosting fits each new tree directly to the errors themselves, the gap between each target and the current prediction, and adds the tree’s output to the prediction. It is one of the most widely used methods for data in rows and columns, like the job postings here, for tasks such as ranking search results, predicting which customers will leave and scoring credit risk, and the <a href="./xgboost.html">XGBoost</a> method on the next page is a faster, regularised version of it.</p>
+<p>The model is a running sum. It starts from a single constant, the same prediction for every example, which for a numeric target is the mean. Each round then adds one small tree, a tree with only a few levels of questions whose leaves hold numbers rather than class labels. After M rounds the prediction is F0 + ν·h1(x) + ν·h2(x) + … + ν·hM(x), where F0 is the starting constant, each h is a tree and ν (nu) is the learning rate. No single tree has to be good. Each one only has to move the running sum a little closer to the targets.</p>
+<p>Each new tree is fitted to the negative gradient of the loss, the direction in which changing the current predictions would lower the loss fastest. This is where the method gets its name: it is gradient descent, carried out one tree at a time. For squared-error loss, L = ½(y − F)², the negative gradient −∂L/∂F is y − F, the ordinary residual, so each tree is fitted to what the trees before it have not yet explained. Other losses have other gradients, so the same method also works for classification, as it does later on this page.</p>
+<p>The learning rate ν, a number between 0 and 1, shrinks each tree before it is added. Added in full, one tree fitted to the residuals would close as much of the gap as its few questions can in one go, noise included. Added only in part, each tree corrects a little, and the next tree, fitted to what is still left, can correct in a different direction. A smaller learning rate therefore needs more trees to reach the same fit, which is why the learning rate and the number of trees are chosen together.</p>
+<p>Too many trees overfit. Each tree is fitted to the residuals of the training examples, and those residuals hold noise as well as pattern. Once the pattern has been fitted, later trees keep lowering the training error by fitting the noise, so the training error keeps falling towards zero while the error on new examples stops falling and starts to rise. The number of trees is therefore a setting to tune, not a case of the more the better, and it has to be chosen on examples the model did not train on.</p>
+<p>A small example shows how this works (first figure below). Twenty made-up points sit at x = 1 to 20, with targets y from 2 to 10.1, high on the left and low on the right. The loss is squared error, so each tree is fitted to the ordinary residuals, and each tree is a stump, a tree with a single split. The learning rate is 0.5. The model starts from the mean of the 20 targets, F0 = 128.2 / 20 = 6.41. The first table follows five of the points through the first two rounds, and the second shows where each tree output comes from: the mean residual on each side of the split.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Point x</th>
+<th>Round</th>
+<th>Target y</th>
+<th>Current prediction</th>
+<th>Residual y − prediction</th>
+<th>Tree’s side</th>
+<th>Tree output h(x)</th>
+<th>0.5 × h(x)</th>
+<th>Updated prediction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>3</td>
+<td>1</td>
+<td>10.1</td>
+<td>6.41</td>
+<td>3.69</td>
+<td>x &lt; 10.5</td>
+<td>2.18</td>
+<td>1.09</td>
+<td>7.5</td>
+</tr>
+<tr class="even">
+<td>7</td>
+<td>1</td>
+<td>9</td>
+<td>6.41</td>
+<td>2.59</td>
+<td>x &lt; 10.5</td>
+<td>2.18</td>
+<td>1.09</td>
+<td>7.5</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>1</td>
+<td>7.1</td>
+<td>6.41</td>
+<td>0.69</td>
+<td>x &lt; 10.5</td>
+<td>2.18</td>
+<td>1.09</td>
+<td>7.5</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>1</td>
+<td>5</td>
+<td>6.41</td>
+<td>−1.41</td>
+<td>x &gt; 10.5</td>
+<td>−2.18</td>
+<td>−1.09</td>
+<td>5.32</td>
+</tr>
+<tr class="odd">
+<td>18</td>
+<td>1</td>
+<td>6.2</td>
+<td>6.41</td>
+<td>−0.21</td>
+<td>x &gt; 10.5</td>
+<td>−2.18</td>
+<td>−1.09</td>
+<td>5.32</td>
+</tr>
+<tr class="even">
+<td>3</td>
+<td>2</td>
+<td>10.1</td>
+<td>7.5</td>
+<td>2.6</td>
+<td>x &lt; 8.5</td>
+<td>1.425</td>
+<td>0.7125</td>
+<td>8.2125</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>2</td>
+<td>9</td>
+<td>7.5</td>
+<td>1.5</td>
+<td>x &lt; 8.5</td>
+<td>1.425</td>
+<td>0.7125</td>
+<td>8.2125</td>
+</tr>
+<tr class="even">
+<td>9</td>
+<td>2</td>
+<td>7.1</td>
+<td>7.5</td>
+<td>−0.4</td>
+<td>x &gt; 8.5</td>
+<td>−0.95</td>
+<td>−0.475</td>
+<td>7.025</td>
+</tr>
+<tr class="odd">
+<td>14</td>
+<td>2</td>
+<td>5</td>
+<td>5.32</td>
+<td>−0.32</td>
+<td>x &gt; 8.5</td>
+<td>−0.95</td>
+<td>−0.475</td>
+<td>4.845</td>
+</tr>
+<tr class="even">
+<td>18</td>
+<td>2</td>
+<td>6.2</td>
+<td>5.32</td>
+<td>0.88</td>
+<td>x &gt; 8.5</td>
+<td>−0.95</td>
+<td>−0.475</td>
+<td>4.845</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrap">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tree</th>
+<th>Side</th>
+<th>Points</th>
+<th>Sum of their residuals</th>
+<th>Tree output = sum ÷ points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>x &lt; 10.5</td>
+<td>10</td>
+<td>21.8</td>
+<td>2.18</td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td>x &gt; 10.5</td>
+<td>10</td>
+<td>−21.8</td>
+<td>−2.18</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>x &lt; 8.5</td>
+<td>8</td>
+<td>11.4</td>
+<td>1.425</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>x &gt; 8.5</td>
+<td>12</td>
+<td>−11.4</td>
+<td>−0.95</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>x &lt; 12.5</td>
+<td>12</td>
+<td>6.96</td>
+<td>0.58</td>
+</tr>
+<tr class="even">
+<td>3</td>
+<td>x &gt; 12.5</td>
+<td>8</td>
+<td>−6.96</td>
+<td>−0.87</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Tree 1 splits the line at x = 10.5, where the residuals change from mostly positive to mostly negative. The residuals of the ten points on the left add up to 21.8, so the tree outputs 21.8 / 10 = 2.18 there and −2.18 on the right, and adding half of that moves every prediction from 6.41 to 7.5 on the left and 5.32 on the right. Tree 2 is fitted to the residuals that are left and splits at x = 8.5 instead, with outputs of 1.425 and −0.95, and tree 3 splits at x = 12.5. A tree treats each side of its split as one group, so a single point can move the wrong way. The point at x = 18, with a target of 6.2, falls on the right of tree 2’s split along with points whose residuals are mostly negative, and its prediction drops from 5.32 to 4.845, further from its target. Across all 20 points, though, the residuals shrink with every tree: their mean square falls from 6.17 before any tree to 2.60, 1.59 and 1.21 after trees 1, 2 and 3. The same points and settings in scikit-learn’s own gradient boosting give the same splits and the same predictions.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Learning rate</th>
+<th>12 trees</th>
+<th>75 trees</th>
+<th>811 trees</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0.01</td>
+<td>4.5402</td>
+<td>2.2882</td>
+<td><strong>1.2725</strong></td>
+</tr>
+<tr class="even">
+<td>0.1</td>
+<td>1.7499</td>
+<td><strong>1.2661</strong></td>
+<td>1.6896</td>
+</tr>
+<tr class="odd">
+<td>0.5</td>
+<td><strong>1.2711</strong></td>
+<td>1.5863</td>
+<td>2.0307</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The table above and the second figure below turn to the learning rate and the number of trees. The same 20 points were fitted with one-split trees at learning rates 0.01, 0.1 and 0.5, up to 1,000 trees, and the error was measured on 500 new made-up points drawn from the same curve with the same noise, which the model never trains on. Each learning rate has its own best number of trees, where this held-out error is lowest, marked in bold: 12 trees at 0.5, 75 at 0.1 and 811 at 0.01. The smaller the learning rate, the more trees it needs, but all three reach almost the same lowest error, from 1.2661 to 1.2725. Stopped at the wrong number of trees, the same learning rate does much worse. After 12 trees, learning rate 0.01 has moved only a little from the starting constant, with a held-out error of 4.5402 against 5.4262 before any tree, and after 811 trees, learning rate 0.5 is far past its best, at 2.0307. The training error keeps falling past every best point, to 0.0531 at learning rate 0.1 and 0.0001 at 0.5 after 1,000 trees, as the later trees fit the noise in the 20 training points. That is why the number of trees has to be chosen on data held out from training.</p>
+<p>This project uses gradient boosting on the same task as the <a href="./dectrees.html">Decision Trees</a> and <a href="./adaboost.html">AdaBoost</a> pages: sorting job postings into the three role families, forward deployed engineering, solutions roles and software engineering, from the same facts about each posting that tree 1 used. That makes the comparison like for like across three ways of using trees: one deep tree, hundreds of stumps voting, and a running sum of small trees. With three classes, the model is a classifier rather than the regression of the example. It keeps three running scores for each posting, one per role family, and the softmax function turns the three scores into probabilities that add up to 1. The scores start where those probabilities equal each family’s share of the training postings, 62% software_eng, 24% solutions and 14% forward_deployed. Each round fits three trees, one per family. The loss is log loss, and its negative gradient for a family is the gap between 1 or 0, whether the posting is in that family, and the probability the model currently gives it, so each tree is still fitted to how far the model is from the right answer. In scikit-learn, the value in each leaf is then set by a single Newton step rather than the plain mean of the example.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/gb_concept_1.png" class="img-fluid figure-img" alt="Four panels. Top left, round 1: the 20 made-up points, between 6.6 and 10.1 for x = 1 to 10 and between 2 and 6.2 for x = 11 to 20, a dashed line at the starting mean of 6.41, a black step at 7.5 left of x = 10.5 and 5.32 right of it, and plum bars from the step to each point, with notes giving tree 1's outputs of +2.18 and −2.18 and a mean squared residual of 6.17 before tree 1 and 2.60 after. Top right, round 2: the same residuals plotted around zero as the new target, with tree 2's step, split at x = 8.5 with outputs of +1.425 and −0.95, and a dashed step at half its height. Bottom left, round 3: smaller residuals over grey bars showing the previous round's, with tree 3 split at x = 12.5 with outputs of +0.58 and −0.87, and a mean squared residual of 1.59 after tree 2 against 2.60 before it. Bottom right: the points with the running sum F3(x) = 6.41 + 0.5·h1(x) + 0.5·h2(x) + 0.5·h3(x) as a black step with four levels, shorter plum bars, and a mean squared residual of 1.21."></p>
+<figcaption>Gradient boosting worked through on the 20 made-up points of the tables above, with one-split trees and learning rate 0.5. In each round a tree is fitted to the residuals the earlier trees left, splitting at x = 10.5, 8.5 and 12.5, and half of its output is added to the running prediction. The residuals shrink from round to round: their mean square falls from 6.17 before any tree to 2.60, 1.59 and 1.21 after trees 1, 2 and 3.</figcaption>
+</figure>
+</div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/gb_concept_2.png" class="img-fluid figure-img" alt="Two panels. Left: the 20 made-up points with the dashed curve they were drawn around, which rises and falls, and three step-shaped fits after 75 trees each: learning rate 0.01, a coarse step in four levels from about 7.6 down to about 5.3, missing both the high points on the left and the low ones on the right; 0.1, close to the curve; and 0.5, jagged, with steps reaching towards single points such as those at x = 13 and x = 18. Right: mean squared error against the number of trees from 1 to 1,000 on a log scale, for learning rates 0.1 and 0.5. Dashed training-error lines fall towards zero. Solid held-out lines, measured on 500 new points, fall to a marked lowest point, at 12 trees for 0.5 and 75 trees for 0.1, both near 1.27, and then rise to about 2.0 and 1.7 by 1,000 trees. A dotted line at 75 trees links to the left panel."></p>
+<figcaption>The learning rate and the number of trees on the same 20 made-up points, with one-split trees. Left: after 75 trees, learning rate 0.01 has not yet reached the points, 0.1 follows the curve they were drawn around, and 0.5 jumps to single noisy points. Right: as trees are added, the training error keeps falling, while the error on 500 new points held out from training is lowest at 12 trees for learning rate 0.5 and at 75 trees for 0.1, and then rises.</figcaption>
+</figure>
+</div>
 </section>
-<section id="data" class="level2">
-<h2 class="anchored" data-anchor-id="data">Data</h2>
+<section id="data-preparation" class="level2">
+<h2 class="anchored" data-anchor-id="data-preparation">Data Preparation</h2>
+<p>Gradient boosting is supervised, so like the decision trees and AdaBoost it can only learn from labelled data. Every posting needs its role family attached, because each round measures how far the model’s probabilities are from the right family, and a posting without a label gives it nothing to learn from and nothing to check against. The labels and the 1,159 postings are the same as on the Decision Trees and AdaBoost pages: 721 software_eng, 275 solutions and 163 forward_deployed. The job title, the seniority level and the flag for repeated copies are never used as features, because the label is read from the title.</p>
+<p>Gradient boosting also uses the same split, so its results can be compared with AdaBoost and tree 1 posting by posting. The postings were divided at random into a training set of 927 (80%) and a test set of 232 (20%), stratified so that each role family has the same share in both. The two sets are disjoint, meaning no posting is in both, and this was checked by job ID. The learning rate, the tree depth and the number of rounds are all chosen using the training set only, and the test set is used once, at the end, to measure how well the model labels postings it has never seen. If test postings were also in the training set, the model would be graded on examples it had already seen, and its accuracy would look better than it really is.</p>
+<p>The model sees exactly the data AdaBoost saw. Gradient boosting in scikit-learn only accepts numbers, so the features are the nine used by tree 1, encoded the same way: four categories, which are the department, the company, the location and the working arrangement, and five numbers, which are the bottom and top of the yearly salary range, the length of the description in characters, the number of locations listed and whether more than one location is listed. The four category columns were one-hot encoded: each category becomes its own column, which is 1 for postings in that category and 0 for all others (first table below). A missing category was given its own value, “missing”, before encoding. A missing number was filled with the median of the training set, and an extra 0/1 column marks postings with no salary. After encoding, the nine columns become 222. The encoding and the medians are part of the model’s pipeline, so in cross-validation they are learned again from each fold’s training part, and for the final model they were learned from the 927 training postings alone and applied unchanged to the test set, where a category that appears only in test postings becomes a row of zeros. Trees split on one column at a time, so the numbers need no scaling.</p>
+<div class="sample-figure">
+<p><img src="figures/samples/gb_input_sample.png" class="img-fluid" alt="Table of 10 postings with a shortened job ID, the working arrangement, four 0/1 columns for hybrid, missing, onsite and remote, the company, and six 0/1 columns for Anthropic, Databricks, Harvey, OpenAI, Palantir and Perplexity. Every row has exactly one 1 among the working-arrangement columns and one among the company columns."></p>
+<p>One-hot encoding: ten of the 1,159 postings, with the working arrangement and the company beside the 0/1 columns they become. Each posting has a 1 in the column for its own category and 0 in the others. All four working-arrangement columns are shown, but only 6 of the 19 company columns, the ones these ten postings use. Job IDs are shortened in this image, and the linked file has them in full. Gradient boosting sees exactly the data AdaBoost saw, so these are the same ten postings, in the same order, as on the <a href="./adaboost.html">AdaBoost</a> page, and before encoding, with all nine of tree 1’s features, they appear in the first table on the <a href="./dectrees.html">Decision Trees</a> page.</p>
+</div>
+<div class="sample-figure">
+<p><img src="figures/samples/gb_train_sample.png" class="img-fluid" alt="Table of 10 training postings, five software_eng, four solutions and one forward_deployed, with a shortened job ID, the role family and ten numeric columns: minimum and maximum salary, description length, location count, a multi-location flag, a salary-missing flag and four 0/1 columns for a missing working arrangement, San Francisco, Databricks and hybrid. Eight rows have no salary and show the medians 226,000 and 380,000 with the salary-missing flag set to 1."></p>
+<p>Training set: ten of the 927 training postings as the trees receive them, after encoding and filling in missing values. The table shows the five number columns, the 0/1 column for a missing salary and 4 of the 216 one-hot columns, the four that are 1 for the most training postings. Eight of these ten postings have no salary, so their salary columns hold the training medians, $226,000 and $380,000.</p>
+</div>
+<div class="sample-figure">
+<p><img src="figures/samples/gb_test_sample.png" class="img-fluid" alt="Table of 10 test postings with the same columns as the training table, including two forward_deployed postings, one with a salary of 135,000 to 145,000 and one with the median values 226,000 and 380,000, two solutions postings and six software_eng postings."></p>
+<p>Test set: ten of the 232 test postings, encoded with the categories and medians learned from the training set. None of their job IDs is in the training set, and their labels are only used to score the predictions.</p>
+</div>
+<p><strong>Data files</strong></p>
+<ul>
+<li>Raw data: job postings collected from company job boards with the <a href="https://apify.com/scrapesage/multi-ats-job-scraper">Apify multi-ATS job scraper</a>, using <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/fetch_apify.py">fetch_apify.py</a>. The full raw files are about 64 MB and are not stored in the repository, so a <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_raw_sample.csv">20-row raw sample</a> is linked instead.</li>
+<li>Clean data: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/processed/ats_final.csv">ats_final.csv</a>, the 4,294 cleaned postings this page starts from, before repeated copies are removed and the three role families are selected.</li>
+<li>Input sample before encoding: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/dt_input_sample.csv">dt_input_sample.csv</a>, the same ten postings with their role family and the nine features before the categories are encoded and missing values filled, shown in the first table on the Decision Trees page.</li>
+<li>One-hot encoding sample (before and after): <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/gb_input_sample.csv">gb_input_sample.csv</a>, shown in the first table above.</li>
+<li>Training set sample: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/gb_train_sample.csv">gb_train_sample.csv</a>, shown in the second table above.</li>
+<li>Test set sample: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/gb_test_sample.csv">gb_test_sample.csv</a>, shown in the third table above.</li>
+</ul>
 </section>
 <section id="code" class="level2">
 <h2 class="anchored" data-anchor-id="code">Code</h2>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>File</th>
+<th>What it does</th>
+<th>Language</th>
+<th>Main packages</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/role_gbm.py">role_gbm.py</a></td>
+<td>Tunes the learning rate, the tree depth and the number of rounds together by cross-validation, recording the accuracy after every round, fits the selected gradient boosting model (scikit-learn’s GradientBoostingClassifier) on tree 1’s features, compares it with AdaBoost and tree 1 posting by posting, draws the result charts and writes a <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/results/gbm_report.txt">results report</a> and the <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/results/gbm_cv_curve.csv">cross-validation curves</a>. A full run takes about three and a half minutes, almost all of it the tuning.</td>
+<td>Python 3.12</td>
+<td>scikit-learn, pandas, numpy, scipy, matplotlib</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/role_adaboost.py">role_adaboost.py</a></td>
+<td>Refits the selected AdaBoost model from its saved cross-validation curves, and tree 1 from the Decision Trees page, so that gradient boosting can be compared with both posting by posting, and supplies the scoring and comparison steps the two pages share.</td>
+<td>Python 3.12</td>
+<td>scikit-learn, pandas, numpy, scipy, matplotlib</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/role_dt.py">role_dt.py</a></td>
+<td>Supplies tree 1’s features and its encoding and missing-value pipeline, so that gradient boosting sees exactly the same data as AdaBoost and tree 1, and maps each one-hot column back to the feature it came from for the importance table.</td>
+<td>Python 3.12</td>
+<td>scikit-learn, pandas, numpy, matplotlib, seaborn</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/text_nb.py">text_nb.py</a></td>
+<td>Loads the 1,159 postings and makes the training and test split and the cross-validation folds that every model shares, so that gradient boosting is tuned and scored on the same postings as tree 1 and AdaBoost.</td>
+<td>Python 3.12</td>
+<td>scikit-learn, pandas, numpy, matplotlib, seaborn</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_module5_samples.py">make_module5_samples.py</a></td>
+<td>Saves the small samples of the gradient boosting data shown on this page and draws them as table images. The data is the same as on the AdaBoost page, so the samples are the same ten postings.</td>
+<td>Python 3.12</td>
+<td>pandas, numpy, scikit-learn, matplotlib</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_module5_concept_figures.py">make_module5_concept_figures.py</a></td>
+<td>Draws the explanatory figures in the Overview from small made-up data, and works out the Overview tables in exact arithmetic, checked against scikit-learn’s own gradient boosting.</td>
+<td>Python 3.12</td>
+<td>matplotlib, numpy, scikit-learn, xgboost, Pillow</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/notebooks/05_gradient_boosting_xgboost.ipynb">05_gradient_boosting_xgboost.ipynb</a></td>
+<td>Runs the gradient boosting steps and then the XGBoost steps from start to end, then compares the models in the XGBoost page’s comparison table on the same test postings, printing every result and drawing the result figures without saving them. It loads the saved tuning results instead of repeating the tuning, which takes about five minutes and sits in two cells that only run when switched on.</td>
+<td>Python 3.12 (Jupyter)</td>
+<td>xgboost, scikit-learn, pandas, numpy, scipy, matplotlib</td>
+</tr>
+</tbody>
+</table>
+</div>
 </section>
 <section id="results" class="level2">
 <h2 class="anchored" data-anchor-id="results">Results</h2>
+<p>Gradient boosting was tuned on the training postings only. Its three settings, the learning rate, the depth of each tree (max_depth) and the number of rounds (n_estimators), depend on each other, so they were tuned together by 5-fold cross-validation over every combination of learning rate 0.025, 0.05, 0.1, 0.25 and 0.5 with depth 1, 2 and 3. The training postings were split into five parts, and each part was held out in turn while the model learned from the other four. Each fold’s model was grown once to 1,500 rounds and scored after every round, which gives the validation accuracy at every number of rounds from 1 to 1,500, 22,500 combinations in all (figure 1). The best was learning rate 0.1 with depth 3 and 102 rounds, 306 trees in all because each round fits one tree per role family, with a cross-validated accuracy of 0.9245. Learning rate 0.025 with depth 3 and 363 rounds scored the same: both get 857 of the 927 training postings right across the five folds, and their averages differ only in the sixth decimal place, because the folds hold 185 or 186 postings. When two settings tie, the one with fewer rounds is kept. That model was then fitted on all 927 training postings and scored once on the 232 test postings. As on the earlier pages, always guessing software_eng would be right for 62.1% of test postings, so that is the level any model has to beat. The numbers below refer to the figures further down the page.</p>
+<section id="tuning-the-learning-rate-depth-and-rounds" class="level3">
+<h3 class="anchored" data-anchor-id="tuning-the-learning-rate-depth-and-rounds">Tuning the learning rate, depth and rounds</h3>
+<p>The table gives the cross-validated accuracy at 102 rounds, the number selected, for every learning rate and depth, with the depth down the side and the learning rate across the top. At this number of rounds, deeper trees do as well or better in every column, and the best learning rate falls as the trees get deeper: 0.5 for stumps (0.9104), 0.25 for depth 2 (0.9180) and 0.1 for depth 3 (0.9245). Over all 1,500 rounds, though, the 15 combinations end up close together, each peaking between 0.9126 and 0.9245 (figure 1). The learning rate mostly changes how soon a combination gets there: at depth 3 the peak comes after 17 rounds at learning rate 0.5, 55 at 0.25, 102 at 0.1, 181 at 0.05 and 363 at 0.025. After its peak the accuracy drifts down only slowly as more trees are added. At depth 3 and learning rate 0.1 it is still 0.9169 after 1,500 rounds, even though that model gets 100% of its own training postings right within cross-validation. The selected setting sits on a broad plateau rather than a narrow spike: within 50 rounds either side, the cross-validated accuracy stays between 0.9115 and 0.9245, and 77 of those 101 round counts are within half a point of the selected value. Every combination ends above AdaBoost’s cross-validated accuracy of 0.894.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Depth</th>
+<th>rate 0.025</th>
+<th>rate 0.05</th>
+<th>rate 0.1</th>
+<th>rate 0.25</th>
+<th>rate 0.5</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>0.8242</td>
+<td>0.8479</td>
+<td>0.8889</td>
+<td>0.9040</td>
+<td>0.9104</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>0.8684</td>
+<td>0.9007</td>
+<td>0.9126</td>
+<td>0.9180</td>
+<td>0.9137</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>0.8888</td>
+<td>0.9115</td>
+<td><strong>0.9245</strong></td>
+<td>0.9180</td>
+<td>0.9137</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="accuracy-and-confusion-matrix" class="level3">
+<h3 class="anchored" data-anchor-id="accuracy-and-confusion-matrix">Accuracy and confusion matrix</h3>
+<p>On the test set, gradient boosting labels 92.2% of postings correctly, 214 of the 232, with a macro F1 of 0.894 (figure 2). It misses only 1 of the 144 software engineering postings and finds 46 of the 55 solutions postings and 25 of the 33 forward_deployed ones. Most of its misses on those two classes go to software_eng: 8 solutions postings and 6 forward_deployed ones. When it does predict forward_deployed or solutions, it is nearly always right, in 25 of 26 and 46 of 49 cases. Fitted on all 927 training postings, its training accuracy is 97.4%, the same as inside cross-validation, and its test accuracy of 92.2% is close to the cross-validated 92.4%, so the test set bears out the tuning. The gap between training and test accuracy is 5.2 points, against 5.5 for AdaBoost and 7.8 for tree 1.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Test accuracy</th>
+<th>Macro F1</th>
+<th>Recall FD</th>
+<th>Recall Sol</th>
+<th>Recall SWE</th>
+<th>Train accuracy</th>
+<th>Gap</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Gradient boosting</td>
+<td>0.9224</td>
+<td>0.8941</td>
+<td>0.7576</td>
+<td>0.8364</td>
+<td>0.9931</td>
+<td>0.9741</td>
+<td>0.0517</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="gradient-boosting-against-adaboost" class="level3">
+<h3 class="anchored" data-anchor-id="gradient-boosting-against-adaboost">Gradient boosting against AdaBoost</h3>
+<p>For this comparison, AdaBoost was refitted with its selected setting, learning rate 1 with 750 stumps, and reproduces its accuracy of 86.6% from the <a href="./adaboost.html">AdaBoost</a> page. On the same features and the same test postings, gradient boosting does clearly better: 92.2% against 86.6%, with a macro F1 of 0.894 against 0.823 (figure 3). The two models disagree on 15 of the 232 test postings, and gradient boosting gets 14 of them right and AdaBoost 1. That is a net 13 postings, or 5.6 points of accuracy, and an exact McNemar test, which looks only at the postings the two models disagree on, makes a split this uneven very unlikely by chance (p = 0.001). The table below breaks those 15 postings down by role family: 10 of gradient boosting’s 14 are solutions postings, the class AdaBoost most often mistook for software_eng. Against tree 1 from the <a href="./dectrees.html">Decision Trees</a> page, gradient boosting is level. Both label 214 of the 232 test postings correctly, and of the 10 postings they disagree on, each gets 5 right (p = 1.000). Gradient boosting finds more of the software_eng postings, 143 against 139, and tree 1 more of the solutions postings, 49 against 46.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Role family</th>
+<th>Right only by gradient boosting</th>
+<th>Right only by <a href="./adaboost.html">AdaBoost</a></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>forward_deployed (FD)</td>
+<td>2</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>solutions (Sol)</td>
+<td>10</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>software_eng (SWE)</td>
+<td>2</td>
+<td>1</td>
+</tr>
+<tr class="even">
+<td>all</td>
+<td>14</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="what-the-model-relies-on" class="level3">
+<h3 class="anchored" data-anchor-id="what-the-model-relies-on">What the model relies on</h3>
+<p>Feature importance adds up how much each column lowers the squared error of the trees’ fit to the gradients, across all 306 trees, scaled so that the total is 1. The table adds each one-hot column back to the feature it came from. Like tree 1 and AdaBoost, gradient boosting relies mostly on department, at 72.7% of the importance, between tree 1’s 58.8% and AdaBoost’s 77.8%. Location comes second at 16.1%, about twice its share for AdaBoost (7.6%), and the single most important column is whether the location is San Francisco, CA, at 14.3%. Company follows at 5.4%, and everything else, the salary range, the description length, the working arrangement and the location counts, makes up about 6% between them. Of the 222 encoded columns, 102 are used by at least one tree, against 61 for AdaBoost’s stumps, partly because each depth-3 tree can ask up to seven questions where a stump asks one. The three methods measure importance in different ways, so the shares show what each model relies on rather than allowing an exact comparison.</p>
+<div class="table-wrap">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Input column</th>
+<th>Importance</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>department</td>
+<td>0.727</td>
+</tr>
+<tr class="even">
+<td>location_clean</td>
+<td>0.161</td>
+</tr>
+<tr class="odd">
+<td>company_clean</td>
+<td>0.054</td>
+</tr>
+<tr class="even">
+<td>desc_len</td>
+<td>0.023</td>
+</tr>
+<tr class="odd">
+<td>salary_annual_min</td>
+<td>0.016</td>
+</tr>
+<tr class="even">
+<td>salary_annual_max</td>
+<td>0.014</td>
+</tr>
+<tr class="odd">
+<td>workplaceType</td>
+<td>0.003</td>
+</tr>
+<tr class="even">
+<td>salary missing (indicator)</td>
+<td>0.002</td>
+</tr>
+<tr class="odd">
+<td>is_multi_location</td>
+<td>0.000</td>
+</tr>
+<tr class="even">
+<td>location_count</td>
+<td>0.000</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="figure-grid">
+<div class="figure-card">
+  <a href="figures/gb_cv_curve.png">
+    <img src="figures/thumbs/gb_cv_curve.png" alt="Three line charts, for max_depth 1, 2 and 3, of 5-fold cross-validation accuracy against boosting rounds on a log scale from 1 to 1,500. In each, five lines for learning rates 0.025 to 0.5, shaded from light to dark, start between 0.62 and 0.84 after one round, rise to between about 0.91 and 0.92, the larger learning rates sooner, and then level off. A dotted line marks AdaBoost's cross-validated accuracy of 0.894. In the depth-3 panel a star marks the selected setting, learning rate 0.1 with 102 rounds and accuracy 0.924, and a dashed line shows its training-fold accuracy rising to 1.00.">
+  </a>
+  <div class="figure-card-body">
+    <h4 class="anchored">1. Cross-validated accuracy as rounds are added</h4>
+    <p>As trees are added, every learning rate climbs to about the same peak accuracy, sooner when it is larger and when the trees are deeper, so the validation error, which is one minus this accuracy, falls to about the same low. The selected setting, learning rate 0.1 with depth 3 and 102 rounds, reaches an accuracy of 0.924 (a validation error of 0.076), above AdaBoost's 0.894 (dotted line), while its training folds (dashed) go on to reach 100%.</p>
+  </div>
+</div>
+
+<div class="figure-card">
+  <a href="figures/gb_confusion.png">
+    <img src="figures/thumbs/gb_confusion.png" alt="Three-by-three heatmap of test-set counts with row percentages, true role family on the rows and predicted role family on the columns: forward_deployed 25, 2 and 6; solutions 1, 46 and 8; software_eng 0, 1 and 143. Notes beside it give learning rate 0.1, max_depth 3 and 102 rounds, accuracy 92.2%, macro F1 0.894 and train accuracy 97.4%, against AdaBoost's accuracy of 86.6% and macro F1 of 0.823.">
+  </a>
+  <div class="figure-card-body">
+    <h4 class="anchored">2. Confusion matrix, gradient boosting (tree 1's features)</h4>
+    <p>Gradient boosting gets 92.2% of test postings right. It finds 143 of the 144 software_eng postings, and its main misses are solutions and forward_deployed postings called software_eng, 8 and 6.</p>
+  </div>
+</div>
+
+<div class="figure-card">
+  <a href="figures/gb_vs_adaboost.png">
+    <img src="figures/thumbs/gb_vs_adaboost.png" alt="Two panels. Left: grouped bars of accuracy and recall for each role family, AdaBoost against gradient boosting: accuracy 0.866 and 0.922, recall for forward_deployed 0.697 and 0.758, for solutions 0.655 and 0.836, and for software_eng 0.986 and 0.993. Right: bars of the test postings only one model gets right, by role family, AdaBoost against gradient boosting: forward_deployed 0 and 2, solutions 0 and 10, software_eng 1 and 2, with a net difference of 13 postings and an exact McNemar p of 0.001.">
+  </a>
+  <div class="figure-card-body">
+    <h4 class="anchored">3. Gradient boosting against AdaBoost</h4>
+    <p>Gradient boosting is ahead on accuracy and on recall for every role family. Of the 15 test postings only one model gets right, gradient boosting gets 14 and AdaBoost 1, and 10 of gradient boosting's are solutions postings.</p>
+  </div>
+</div>
+</div>
+</section>
+</section>
+<section id="conclusions" class="level2">
+<h2 class="anchored" data-anchor-id="conclusions">Conclusions</h2>
+<p>Adding up many small sets of questions, each built to correct what the ones before it still got wrong, sorted job postings as well as one detailed set of questions and better than hundreds of single questions. From the same facts about each posting, it sorted about 92 in every 100 new postings correctly, the same as the detailed set of questions on an earlier page, against about 87 for the single questions.</p>
+<p>Nearly all of the gain over the single questions came from solutions jobs, which they often mistook for software engineering. One likely reason is that each small set of questions here, like the detailed set and unlike a single question, can follow one question with another about the same posting, such as its location and then its team. Against the detailed set of questions the result was a draw: this approach was slightly better at recognising software engineering jobs and slightly worse at solutions jobs, and across all the new postings the two got exactly the same number right.</p>
+<p>All three approaches relied most on the name of the team the employer gives the job, and this one also leaned heavily on whether the job is in San Francisco. None of the settings tried did better than about 92 in every 100, which suggests that the facts themselves, mostly about how employers organise and place their hiring, set the limit, rather than the way they are combined.</p>
+<p>For the question of how AI is changing tech hiring, the new forward deployed role is still the hardest of the three to recognise from facts such as the team, the place and the pay. This approach found about 3 in every 4 forward deployed jobs, against almost every software engineering job, although when it did call a job forward deployed it was right 25 times out of 26. These facts identify the new role well when they point to it, but they miss about a quarter of these jobs.</p>
 
 
 </section>

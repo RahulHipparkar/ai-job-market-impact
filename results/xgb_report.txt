@@ -1,0 +1,368 @@
+XGBOOST: role family (forward_deployed / solutions / software_eng)
+Module 3 subset (1,159 postings), Module 3 split (927 training, 232 test); tuned on the training rows only, scored once on the test rows. Never used as features: title, seniority, is_near_dup.
+
+====================================================================================================
+1. SETUP
+features: tree 1's nine columns department, company_clean, location_clean, workplaceType, salary_annual_min, salary_annual_max, desc_len, location_count, is_multi_location; encoded by role_dt.tabular_encoder; 222 columns when fitted on the 927 training rows (the final model)
+model: xgboost.XGBClassifier, objective multi:softprob (one tree per class per round, so 3 trees a round), tree_method hist, min_child_weight 1, no row or column sampling, random_state 42, n_jobs 1
+grid: max_depth [1, 2, 3, 6] x learning_rate [0.025, 0.05, 0.1, 0.25, 0.5] x reg_lambda [0.0, 1.0, 10.0] x gamma [0.0, 0.5, 2.0] = 180 combinations; each grown to 1,500 rounds for its curve, and fitted again with early stopping (patience 50 rounds on the validation log loss)
+
+====================================================================================================
+2. THREE-WAY SPLIT: a validation slice carved from the 927 training rows, stratified
+fit (training rows minus the validation slice): 741 rows; forward_deployed 104, solutions 176, software_eng 461
+validation slice (from the training rows): 186 rows; forward_deployed 26, solutions 44, software_eng 116
+test: 232 rows; forward_deployed 33, solutions 55, software_eng 144
+job IDs in more than one set: fit and validation 0, fit and test 0, validation and test 0; fit and validation together are the 927 training rows: True
+the ten postings of gb_train_sample.csv: 8 in the fit part, 2 in the validation slice
+
+====================================================================================================
+3. EARLY STOPPING ON THE VALIDATION SLICE, OVER MAX_DEPTH, LEARNING RATE, REG_LAMBDA AND GAMMA
+every combination at its early-stopping round (stop_round: the round with the lowest validation log loss; rounds_run: where early stopping halted, 50 rounds later; val_peak: the best validation accuracy anywhere on the curve, for comparison):
+ max_depth learning_rate reg_lambda gamma  stop_round  rounds_run  val_right val_accuracy val_logloss fit_accuracy val_peak  val_peak_round
+         1         0.025          0     0        1500        1500        166       0.8925      0.3310       0.9339   0.8978             803
+         1         0.025          0   0.5        1498        1500        166       0.8925      0.3327       0.9339   0.8978             803
+         1         0.025          0     2         737         787        166       0.8925      0.3829       0.9096   0.8925             697
+         1         0.025          1     0        1500        1500        166       0.8925      0.3398       0.9258   0.8978            1243
+         1         0.025          1   0.5        1500        1500        166       0.8925      0.3419       0.9258   0.8978            1243
+         1         0.025          1     2        1146        1196        164       0.8817      0.3971       0.8988   0.8817             350
+         1         0.025         10     0        1500        1500        163       0.8763      0.3794       0.9001   0.8817             851
+         1         0.025         10   0.5        1500        1500        163       0.8763      0.3800       0.9001   0.8817             851
+         1         0.025         10     2        1104        1154        161       0.8656      0.4461       0.8731   0.8656             612
+         1          0.05          0     0        1499        1500        168       0.9032      0.3037       0.9541   0.9032            1384
+         1          0.05          0   0.5        1419        1469        166       0.8925      0.3177       0.9447   0.8978             396
+         1          0.05          0     2         368         418        166       0.8925      0.3817       0.9096   0.8925             344
+         1          0.05          1     0        1500        1500        165       0.8871      0.3177       0.9487   0.8978             613
+         1          0.05          1   0.5        1229        1279        164       0.8817      0.3287       0.9393   0.8978             613
+         1          0.05          1     2         613         663        164       0.8817      0.3967       0.8988   0.8817             172
+         1          0.05         10     0        1498        1500        164       0.8817      0.3481       0.9217   0.8871            1168
+         1          0.05         10   0.5        1416        1466        164       0.8817      0.3661       0.9096   0.8817             429
+         1          0.05         10     2         558         608        161       0.8656      0.4455       0.8731   0.8656             297
+         1           0.1          0     0         810         860        167       0.8978      0.3026       0.9568   0.9032             689
+         1           0.1          0   0.5         643         693        166       0.8925      0.3164       0.9447   0.8978             187
+         1           0.1          0     2         186         236        166       0.8925      0.3789       0.9096   0.8925             163
+         1           0.1          1     0        1001        1051        165       0.8871      0.3123       0.9555   0.8978             306
+         1           0.1          1   0.5         629         679        164       0.8817      0.3285       0.9406   0.8978             306
+         1           0.1          1     2         359         409        164       0.8817      0.3953       0.9015   0.8817              87
+         1           0.1         10     0        1499        1500        163       0.8763      0.3309       0.9325   0.8871             577
+         1           0.1         10   0.5         626         676        164       0.8817      0.3660       0.9096   0.8817             211
+         1           0.1         10     2         281         331        161       0.8656      0.4449       0.8731   0.8656             144
+         1          0.25          0     0         303         353        169       0.9086      0.3038       0.9555   0.9086             303
+         1          0.25          0   0.5         259         309        166       0.8925      0.3167       0.9447   0.8978              81
+         1          0.25          0     2          74         124        166       0.8925      0.3767       0.9123   0.8925              56
+         1          0.25          1     0         389         439        165       0.8871      0.3127       0.9555   0.8978             122
+         1          0.25          1   0.5         242         292        164       0.8817      0.3276       0.9420   0.8978             122
+         1          0.25          1     2         132         182        164       0.8817      0.3900       0.9028   0.8817              37
+         1          0.25         10     0         711         761        163       0.8763      0.3295       0.9420   0.8871             231
+         1          0.25         10   0.5         241         291        164       0.8817      0.3645       0.9163   0.8817              85
+         1          0.25         10     2         110         160        161       0.8656      0.4432       0.8731   0.8656              55
+         1           0.5          0     0         150         200        168       0.9032      0.3071       0.9528   0.9086             132
+         1           0.5          0   0.5         120         170        165       0.8871      0.3148       0.9474   0.8978              31
+         1           0.5          0     2          38          88        165       0.8871      0.3700       0.9150   0.8925              18
+         1           0.5          1     0         194         244        163       0.8763      0.3139       0.9555   0.8978              50
+         1           0.5          1   0.5         153         203        164       0.8817      0.3246       0.9420   0.8978              50
+         1           0.5          1     2          64         114        165       0.8871      0.3836       0.9028   0.8871              27
+         1           0.5         10     0         372         422        162       0.8710      0.3307       0.9433   0.8871              97
+         1           0.5         10   0.5         115         165        165       0.8871      0.3622       0.9150   0.8871             102
+         1           0.5         10     2          54         104        160       0.8602      0.4375       0.8785   0.8656              27
+         2         0.025          0     0        1329        1379        169       0.9086      0.2927       0.9622   0.9086            1264
+         2         0.025          0   0.5        1421        1471        167       0.8978      0.3115       0.9487   0.8978             600
+         2         0.025          0     2         331         381        166       0.8925      0.3805       0.9190   0.8925             296
+         2         0.025          1     0        1462        1500        168       0.9032      0.2955       0.9541   0.9086            1479
+         2         0.025          1   0.5        1411        1461        165       0.8871      0.3220       0.9393   0.8925             386
+         2         0.025          1     2         311         361        164       0.8817      0.3947       0.9096   0.8817             130
+         2         0.025         10     0        1500        1500        165       0.8871      0.3277       0.9258   0.8871             863
+         2         0.025         10   0.5        1320        1370        163       0.8763      0.3618       0.9177   0.8817             344
+         2         0.025         10     2         385         435        158       0.8495      0.4419       0.8677   0.8602             560
+         2          0.05          0     0         675         725        169       0.9086      0.2890       0.9636   0.9140             820
+         2          0.05          0   0.5         527         577        167       0.8978      0.3099       0.9487   0.8978             171
+         2          0.05          0     2         167         217        166       0.8925      0.3788       0.9177   0.8925             147
+         2          0.05          1     0         852         902        169       0.9086      0.2939       0.9609   0.9086             698
+         2          0.05          1   0.5         729         779        165       0.8871      0.3220       0.9393   0.8925             191
+         2          0.05          1     2         158         208        164       0.8817      0.3937       0.9082   0.8817              74
+         2          0.05         10     0        1479        1500        161       0.8656      0.3145       0.9501   0.8925             992
+         2          0.05         10   0.5         711         761        163       0.8763      0.3612       0.9177   0.8817             175
+         2          0.05         10     2         195         245        158       0.8495      0.4414       0.8677   0.8602             196
+         2           0.1          0     0         337         387        169       0.9086      0.2855       0.9636   0.9140             402
+         2           0.1          0   0.5         264         314        166       0.8925      0.3035       0.9501   0.8978              87
+         2           0.1          0     2          82         132        166       0.8925      0.3772       0.9163   0.8925              72
+         2           0.1          1     0         392         442        169       0.9086      0.2892       0.9595   0.9086             307
+         2           0.1          1   0.5         368         418        165       0.8871      0.3211       0.9420   0.8925              96
+         2           0.1          1     2          78         128        164       0.8817      0.3937       0.9082   0.8817              34
+         2           0.1         10     0         746         796        163       0.8763      0.3108       0.9514   0.8925             373
+         2           0.1         10   0.5         259         309        164       0.8817      0.3603       0.9177   0.8817              87
+         2           0.1         10     2         100         150        160       0.8602      0.4390       0.8704   0.8602             100
+         2          0.25          0     0         104         154        169       0.9086      0.2894       0.9609   0.9140             129
+         2          0.25          0   0.5         157         207        168       0.9032      0.3055       0.9514   0.9032              99
+         2          0.25          0     2          36          86        166       0.8925      0.3751       0.9204   0.8978              29
+         2          0.25          1     0         133         183        168       0.9032      0.2915       0.9582   0.9086             128
+         2          0.25          1   0.5         149         199        166       0.8925      0.3158       0.9433   0.8978              54
+         2          0.25          1     2          30          80        164       0.8817      0.3871       0.9096   0.8817              14
+         2          0.25         10     0         235         285        162       0.8710      0.3122       0.9460   0.8978             799
+         2          0.25         10   0.5         362         412        164       0.8817      0.3566       0.9204   0.8871              83
+         2          0.25         10     2          36          86        160       0.8602      0.4338       0.8704   0.8602              36
+         2           0.5          0     0          48          98        170       0.9140      0.2936       0.9582   0.9194              52
+         2           0.5          0   0.5          52         102        169       0.9086      0.3029       0.9555   0.9086              38
+         2           0.5          0     2          53         103        166       0.8925      0.3572       0.9217   0.8925              10
+         2           0.5          1     0          78         128        167       0.8978      0.2952       0.9568   0.9032              54
+         2           0.5          1   0.5          75         125        166       0.8925      0.3217       0.9460   0.8978              21
+         2           0.5          1     2          41          91        164       0.8817      0.3850       0.9150   0.8817               8
+         2           0.5         10     0         132         182        163       0.8763      0.3077       0.9528   0.8978             374
+         2           0.5         10   0.5         153         203        165       0.8871      0.3492       0.9190   0.8871              38
+         2           0.5         10     2          13          63        159       0.8548      0.4315       0.8758   0.8548              13
+         3         0.025          0     0         809         859        170       0.9140      0.2791       0.9622   0.9140             741
+         3         0.025          0   0.5        1091        1141        167       0.8978      0.3050       0.9501   0.9032             395
+         3         0.025          0     2         189         239        166       0.8925      0.3721       0.9190   0.8925             158
+         3         0.025          1     0         871         921        168       0.9032      0.2831       0.9595   0.9086             782
+         3         0.025          1   0.5        1137        1187        167       0.8978      0.3105       0.9420   0.8978             360
+         3         0.025          1     2         212         262        164       0.8817      0.3835       0.9028   0.8817              74
+         3         0.025         10     0        1382        1432        162       0.8710      0.3064       0.9487   0.8925             993
+         3         0.025         10   0.5         572         622        163       0.8763      0.3487       0.9190   0.8817             241
+         3         0.025         10     2         259         309        160       0.8602      0.4236       0.8853   0.8710             268
+         3          0.05          0     0         372         422        168       0.9032      0.2805       0.9609   0.9086             368
+         3          0.05          0   0.5         534         584        168       0.9032      0.3029       0.9487   0.9032             227
+         3          0.05          0     2          96         146        166       0.8925      0.3690       0.9163   0.8925              82
+         3          0.05          1     0         435         485        168       0.9032      0.2815       0.9595   0.9086             400
+         3          0.05          1   0.5         574         624        167       0.8978      0.3114       0.9433   0.8978             181
+         3          0.05          1     2          89         139        164       0.8817      0.3832       0.9055   0.8817              37
+         3          0.05         10     0         616         666        164       0.8817      0.3083       0.9433   0.8925             493
+         3          0.05         10   0.5         282         332        163       0.8763      0.3472       0.9190   0.8817             124
+         3          0.05         10     2         124         174        160       0.8602      0.4238       0.8853   0.8602              85
+         3           0.1          0     0         184         234        169       0.9086      0.2743       0.9622   0.9140             183
+         3           0.1          0   0.5         269         319        167       0.8978      0.3012       0.9514   0.9032              72
+         3           0.1          0     2          48          98        166       0.8925      0.3704       0.9190   0.8925              41
+         3           0.1          1     0         225         275        169       0.9086      0.2841       0.9595   0.9086             185
+         3           0.1          1   0.5         187         237        167       0.8978      0.3060       0.9420   0.8978              93
+         3           0.1          1     2          45          95        164       0.8817      0.3801       0.9069   0.8817              19
+         3           0.1         10     0         318         368        164       0.8817      0.3051       0.9433   0.8978            1449
+         3           0.1         10   0.5         158         208        163       0.8763      0.3454       0.9190   0.8817              58
+         3           0.1         10     2          48          98        162       0.8710      0.4214       0.8920   0.8710              43
+         3          0.25          0     0          64         114        168       0.9032      0.2828       0.9582   0.9086              48
+         3          0.25          0   0.5         134         184        166       0.8925      0.3064       0.9501   0.9032              25
+         3          0.25          0     2          20          70        166       0.8925      0.3591       0.9177   0.8925              17
+         3          0.25          1     0          96         146        167       0.8978      0.2869       0.9595   0.9032              33
+         3          0.25          1   0.5         122         172        168       0.9032      0.3079       0.9460   0.9032              52
+         3          0.25          1     2          21          71        165       0.8871      0.3779       0.9055   0.8871              16
+         3          0.25         10     0         201         251        165       0.8871      0.3002       0.9636   0.8978              95
+         3          0.25         10   0.5          49          99        163       0.8763      0.3450       0.9190   0.8817              48
+         3          0.25         10     2          20          70        162       0.8710      0.4179       0.8947   0.8710              17
+         3           0.5          0     0          29          79        169       0.9086      0.2765       0.9582   0.9086              24
+         3           0.5          0   0.5          32          82        167       0.8978      0.2996       0.9582   0.8978              14
+         3           0.5          0     2          10          60        164       0.8817      0.3649       0.9177   0.8871               5
+         3           0.5          1     0          39          89        167       0.8978      0.2945       0.9595   0.9086              54
+         3           0.5          1   0.5          60         110        168       0.9032      0.3089       0.9487   0.9032              15
+         3           0.5          1     2          59         109        166       0.8925      0.3785       0.9123   0.8925              10
+         3           0.5         10     0         122         172        164       0.8817      0.3072       0.9690   0.8978             263
+         3           0.5         10   0.5          54         104        165       0.8871      0.3480       0.9217   0.8871              24
+         3           0.5         10     2          10          60        162       0.8710      0.4192       0.8920   0.8710               9
+         6         0.025          0     0         337         387        167       0.8978      0.2917       0.9744   0.9032             215
+         6         0.025          0   0.5         261         311        167       0.8978      0.3125       0.9609   0.8978             211
+         6         0.025          0     2         176         226        164       0.8817      0.3613       0.9231   0.8817              87
+         6         0.025          1     0         325         375        165       0.8871      0.3022       0.9676   0.8925             433
+         6         0.025          1   0.5         242         292        165       0.8871      0.3223       0.9501   0.8871             186
+         6         0.025          1     2         133         183        163       0.8763      0.3697       0.9096   0.8763              57
+         6         0.025         10     0         314         364        165       0.8871      0.3253       0.9501   0.8925            1456
+         6         0.025         10   0.5         347         397        162       0.8710      0.3435       0.9258   0.8763              67
+         6         0.025         10     2         258         308        162       0.8710      0.3979       0.9001   0.8763              66
+         6          0.05          0     0         165         215        166       0.8925      0.2907       0.9757   0.9032             121
+         6          0.05          0   0.5         131         181        168       0.9032      0.3116       0.9609   0.9032             120
+         6          0.05          0     2          65         115        164       0.8817      0.3616       0.9217   0.8817              44
+         6          0.05          1     0         165         215        166       0.8925      0.2989       0.9676   0.8978             169
+         6          0.05          1   0.5         140         190        165       0.8871      0.3268       0.9501   0.8925             119
+         6          0.05          1     2          91         141        163       0.8763      0.3699       0.9109   0.8763              29
+         6          0.05         10     0         234         284        163       0.8763      0.3208       0.9582   0.8925             817
+         6          0.05         10   0.5         191         241        162       0.8710      0.3427       0.9258   0.8763              34
+         6          0.05         10     2         125         175        162       0.8710      0.3979       0.8974   0.8763              33
+         6           0.1          0     0          74         124        167       0.8978      0.2919       0.9703   0.9032              58
+         6           0.1          0   0.5          67         117        166       0.8925      0.3168       0.9609   0.8978              50
+         6           0.1          0     2          34          84        164       0.8817      0.3563       0.9258   0.8817              22
+         6           0.1          1     0          86         136        164       0.8817      0.3018       0.9690   0.8978             134
+         6           0.1          1   0.5          59         109        165       0.8871      0.3270       0.9501   0.8871              46
+         6           0.1          1     2          32          82        163       0.8763      0.3674       0.9123   0.8817              40
+         6           0.1         10     0         196         246        162       0.8710      0.3219       0.9663   0.8925              85
+         6           0.1         10   0.5          82         132        163       0.8763      0.3426       0.9258   0.8763              17
+         6           0.1         10     2          95         145        162       0.8710      0.3960       0.9001   0.8763              17
+         6          0.25          0     0          26          76        166       0.8925      0.3009       0.9690   0.8978              32
+         6          0.25          0   0.5          20          70        168       0.9032      0.3247       0.9595   0.9032              20
+         6          0.25          0     2          14          64        165       0.8871      0.3568       0.9217   0.8871              12
+         6          0.25          1     0          34          84        167       0.8978      0.3051       0.9663   0.8978              23
+         6          0.25          1   0.5          21          71        163       0.8763      0.3291       0.9487   0.8871              14
+         6          0.25          1     2          14          64        164       0.8817      0.3670       0.9136   0.8817              14
+         6          0.25         10     0          85         135        161       0.8656      0.3184       0.9703   0.8871              28
+         6          0.25         10   0.5          33          83        163       0.8763      0.3401       0.9285   0.8763              13
+         6          0.25         10     2          16          66        162       0.8710      0.3930       0.9015   0.8710               7
+         6           0.5          0     0           7          57        167       0.8978      0.3117       0.9501   0.8978               7
+         6           0.5          0   0.5          37          87        168       0.9032      0.3188       0.9622   0.9032               6
+         6           0.5          0     2          32          82        166       0.8925      0.3448       0.9285   0.8925               4
+         6           0.5          1     0          15          65        169       0.9086      0.2986       0.9649   0.9086              13
+         6           0.5          1   0.5          13          63        166       0.8925      0.3311       0.9595   0.8978              10
+         6           0.5          1     2          34          84        164       0.8817      0.3597       0.9204   0.8817               7
+         6           0.5         10     0          43          93        161       0.8656      0.3276       0.9744   0.8871              16
+         6           0.5         10   0.5          12          62        162       0.8710      0.3439       0.9325   0.8763               6
+         6           0.5         10     2           6          56        162       0.8710      0.3921       0.9001   0.8763               3
+early stopping had not triggered by the 1,500-round cap (fewer than 50 rounds since the lowest validation log loss), so these stopping rounds are the best within the cap and might have come later with more rounds: depth 1 rate 0.025 lambda 0 gamma 0 (1500), depth 1 rate 0.025 lambda 0 gamma 0.5 (1498), depth 1 rate 0.025 lambda 1 gamma 0 (1500), depth 1 rate 0.025 lambda 1 gamma 0.5 (1500), depth 1 rate 0.025 lambda 10 gamma 0 (1500), depth 1 rate 0.025 lambda 10 gamma 0.5 (1500), depth 1 rate 0.05 lambda 0 gamma 0 (1499), depth 1 rate 0.05 lambda 1 gamma 0 (1500), depth 1 rate 0.05 lambda 10 gamma 0 (1498), depth 1 rate 0.1 lambda 10 gamma 0 (1499), depth 2 rate 0.025 lambda 1 gamma 0 (1462), depth 2 rate 0.025 lambda 10 gamma 0 (1500), depth 2 rate 0.05 lambda 10 gamma 0 (1479)
+
+reg_lambda: validation postings right at the stopping round, mean (min to max) over the 60 other combinations: 0: 166.8 (164 to 170); 1: 165.4 (163 to 169); 10: 162.4 (158 to 165)
+  reg_lambda 1 against 0, same max_depth, learning_rate, gamma: higher at 5, equal at 10, lower at 45 of 60 (higher at: depth 3 rate 0.25 gamma 0.5: 168 against 166; depth 3 rate 0.5 gamma 0.5: 168 against 167; depth 3 rate 0.5 gamma 2: 166 against 164; depth 6 rate 0.25 gamma 0: 167 against 166; depth 6 rate 0.5 gamma 0: 169 against 167)
+  reg_lambda 10 against 0, same max_depth, learning_rate, gamma: higher at 0, equal at 1, lower at 59 of 60
+gamma: validation postings right at the stopping round, mean (min to max) over the 60 other combinations: 0: 165.9 (161 to 170); 0.5: 165.3 (162 to 169); 2: 163.4 (158 to 166)
+  gamma 0.5 against 0, same max_depth, learning_rate, reg_lambda: higher at 19, equal at 7, lower at 34 of 60 (higher at: depth 1 rate 0.1 reg_lambda 10: 164 against 163; depth 1 rate 0.25 reg_lambda 10: 164 against 163; depth 1 rate 0.5 reg_lambda 1: 164 against 163; depth 1 rate 0.5 reg_lambda 10: 165 against 162; depth 2 rate 0.05 reg_lambda 10: 163 against 161; depth 2 rate 0.1 reg_lambda 10: 164 against 163; depth 2 rate 0.25 reg_lambda 10: 164 against 162; depth 2 rate 0.5 reg_lambda 10: 165 against 163; depth 3 rate 0.025 reg_lambda 10: 163 against 162; depth 3 rate 0.25 reg_lambda 1: 168 against 167; depth 3 rate 0.5 reg_lambda 1: 168 against 167; depth 3 rate 0.5 reg_lambda 10: 165 against 164; depth 6 rate 0.05 reg_lambda 0: 168 against 166; depth 6 rate 0.1 reg_lambda 1: 165 against 164; depth 6 rate 0.1 reg_lambda 10: 163 against 162; depth 6 rate 0.25 reg_lambda 0: 168 against 166; depth 6 rate 0.25 reg_lambda 10: 163 against 161; depth 6 rate 0.5 reg_lambda 0: 168 against 167; depth 6 rate 0.5 reg_lambda 10: 162 against 161)
+  gamma 2 against 0, same max_depth, learning_rate, reg_lambda: higher at 3, equal at 2, lower at 55 of 60 (higher at: depth 1 rate 0.5 reg_lambda 1: 165 against 163; depth 6 rate 0.25 reg_lambda 10: 162 against 161; depth 6 rate 0.5 reg_lambda 10: 162 against 161)
+
+selection: the highest validation accuracy at the early-stopping round; ties go to the lower validation log loss there, then fewer rounds, shallower trees, the smaller learning rate, the smaller reg_lambda and the smaller gamma
+selected: max_depth 3, learning_rate 0.025, reg_lambda 0, gamma 0; early-stopping round 809 (2427 trees); validation accuracy 0.9140 (170 of 186), validation log loss 0.2791; fit-part accuracy 0.9622
+  neighbouring learning rates (same depth, reg_lambda and gamma, each at its own stopping round): 0.025: 0.9140 at 809 rounds; 0.05: 0.9032 at 372 rounds
+  neighbouring depths (same learning rate, reg_lambda and gamma): depth 2: 0.9086 at 1329 rounds; depth 3: 0.9140 at 809 rounds; depth 6: 0.8978 at 337 rounds
+  neighbouring reg_lambda (same depth, learning rate and gamma): 0: 0.9140 at 809 rounds; 1: 0.9032 at 871 rounds
+  neighbouring gamma (same depth, learning rate and reg_lambda): 0: 0.9140 at 809 rounds; 0.5: 0.8978 at 1091 rounds
+  the selected curve around its stopping round (validation accuracy): 759 0.9140, 784 0.9140, 799 0.9140, 809 0.9140, 819 0.9140, 834 0.9140, 859 0.9086
+  within 50 rounds either side: validation accuracy ranges 0.9086 to 0.9140; 101 of 101 round counts within one validation posting (0.0054) of the selected value
+for comparison, selecting on validation log loss alone would pick max_depth 3, learning_rate 0.1, reg_lambda 0, gamma 0 at 184 rounds (validation log loss 0.2743, accuracy 0.9086); not used, and not scored on the test rows
+
+FINAL MODEL: the selected setting (max_depth 3, learning_rate 0.025, reg_lambda 0, gamma 0) was refitted on ALL 927 training rows (the 741 fit rows and the 186 validation rows together) for exactly 809 rounds, the round count early stopping found, with no early stopping in the refit; the encoder and medians were refitted on the 927 rows too. That model was scored once on the 232 test rows, so it trains on the same 927 postings as gradient boosting, AdaBoost and tree 1.
+
+====================================================================================================
+4. TEST SET (232 postings)
+XGBoost: test accuracy 0.9138, macro F1 0.8767, train accuracy 0.9612, gap 0.0474
+confusion matrix (rows true, columns predicted):
+predicted  FD  Sol  SWE
+true                   
+FD         23    2    8
+Sol         1   46    8
+SWE         1    0  143
+    precision recall     F1  support
+FD     0.9200 0.6970 0.7931       33
+Sol    0.9583 0.8364 0.8932       55
+SWE    0.8994 0.9931 0.9439      144
+
+feature importance. Headline type: total_gain, the loss reduction summed over every split on a column across all trees, scaled to shares; it is the additive form of XGBoost's 'gain' (the average per split, and the default of XGBClassifier.feature_importances_), so it can be summed back over one-hot columns. weight counts the splits on a column; cover is the number of rows the splits on it see.
+85 of 222 encoded columns are used by at least one split
+by input column:
+                            total gain share  weight share (splits)  splits  gain (average per split)  cover (average per split)
+department                             0.677                  0.442    4880                     4.000                    133.955
+location_clean                         0.139                  0.111    1226                     3.262                     82.479
+company_clean                          0.094                  0.109    1199                     2.252                     85.883
+desc_len                               0.040                  0.216    2389                     0.483                     30.702
+salary_annual_min                      0.022                  0.058     644                     1.006                     58.847
+salary_annual_max                      0.021                  0.029     322                     1.923                     77.365
+workplaceType                          0.004                  0.018     195                     0.616                     56.903
+salary missing (indicator)             0.002                  0.008      85                     0.791                     66.029
+location_count                         0.000                  0.009     100                     0.083                     18.058
+is_multi_location                      0.000                  0.000       0                     0.000                      0.000
+top 15 encoded columns by total gain:
+                                                      total gain share    weight    gain
+location_clean = San Francisco, CA                              0.1195  288.0000 11.9693
+department = Professional Services Operations                   0.1031  354.0000  8.3990
+department = Field Engineering - Other                          0.1017  241.0000 12.1725
+department = Delta                                              0.0735  194.0000 10.9196
+department = Engineering - Pipeline                             0.0649  235.0000  7.9680
+department = Engineering                                        0.0467  250.0000  5.3828
+company_clean = Databricks                                      0.0461  278.0000  4.7856
+desc_len                                                        0.0400 2389.0000  0.4834
+department = Forward Deployed Engineering                       0.0344  231.0000  4.2934
+department = Delivery Solutions Architects                      0.0267  145.0000  5.3178
+department = Field Engineering - FE Direct Regulated            0.0243  152.0000  4.6095
+department = Sales                                              0.0242  207.0000  3.3774
+department = Dev                                                0.0225  213.0000  3.0485
+salary_annual_min                                               0.0225  644.0000  1.0061
+department = Engineering & Infra                                0.0221  174.0000  3.6700
+top 15 encoded columns by weight (split count):
+                                               weight share    weight    gain
+desc_len                                             0.2164 2389.0000  0.4834
+salary_annual_min                                    0.0583  644.0000  1.0061
+department = Professional Services Operations        0.0321  354.0000  8.3990
+salary_annual_max                                    0.0292  322.0000  1.9231
+location_clean = San Francisco, CA                   0.0261  288.0000 11.9693
+company_clean = Databricks                           0.0252  278.0000  4.7856
+department = Engineering                             0.0226  250.0000  5.3828
+department = Field Engineering - Other               0.0218  241.0000 12.1725
+department = Engineering - Pipeline                  0.0213  235.0000  7.9680
+department = Forward Deployed Engineering            0.0209  231.0000  4.2934
+department = Dev                                     0.0193  213.0000  3.0485
+department = Sales                                   0.0187  207.0000  3.3774
+department = Delta                                   0.0176  194.0000 10.9196
+department = Engineering & Infra                     0.0158  174.0000  3.6700
+company_clean = OpenAI                               0.0149  165.0000  1.6522
+
+====================================================================================================
+5. XGBOOST AGAINST GRADIENT BOOSTING, ADABOOST AND TREE 1 (same features, split and test rows)
+                  test accuracy macro F1 recall FD recall Sol recall SWE train accuracy    gap correct (of 232)
+XGBoost                  0.9138   0.8767    0.6970     0.8364     0.9931         0.9612 0.0474              212
+gradient boosting        0.9224   0.8941    0.7576     0.8364     0.9931         0.9741 0.0517              214
+AdaBoost                 0.8664   0.8234    0.6970     0.6545     0.9861         0.9213 0.0549              201
+tree 1                   0.9224   0.8955    0.7879     0.8909     0.9653         1.0000 0.0776              214
+XGBoost vs gradient boosting: 8 test postings separate them; right only by XGBoost 3, only by gradient boosting 5; net -2 postings = -0.86 accuracy points (one posting = 0.43); exact McNemar p = 0.727
+  by role family (right only by XGBoost vs only by gradient boosting): FD 0 vs 2; Sol 2 vs 2; SWE 1 vs 1
+XGBoost vs AdaBoost: 15 test postings separate them; right only by XGBoost 13, only by AdaBoost 2; net +11 postings = +4.74 accuracy points (one posting = 0.43); exact McNemar p = 0.007
+  by role family (right only by XGBoost vs only by AdaBoost): FD 1 vs 1; Sol 10 vs 0; SWE 2 vs 1
+XGBoost vs tree 1: 12 test postings separate them; right only by XGBoost 5, only by tree 1 7; net -2 postings = -0.86 accuracy points (one posting = 0.43); exact McNemar p = 0.774
+  by role family (right only by XGBoost vs only by tree 1): FD 0 vs 3; Sol 1 vs 4; SWE 4 vs 0
+gradient boosting vs AdaBoost: 15 test postings separate them; right only by gradient boosting 14, only by AdaBoost 1; net +13 postings = +5.60 accuracy points (one posting = 0.43); exact McNemar p = 0.001
+  by role family (right only by gradient boosting vs only by AdaBoost): FD 2 vs 0; Sol 10 vs 0; SWE 2 vs 1
+gradient boosting vs tree 1: 10 test postings separate them; right only by gradient boosting 5, only by tree 1 5; net +0 postings = +0.00 accuracy points (one posting = 0.43); exact McNemar p = 1.000
+  by role family (right only by gradient boosting vs only by tree 1): FD 0 vs 1; Sol 1 vs 4; SWE 4 vs 0
+AdaBoost vs tree 1: 25 test postings separate them; right only by AdaBoost 6, only by tree 1 19; net -13 postings = -5.60 accuracy points (one posting = 0.43); exact McNemar p = 0.015
+  by role family (right only by AdaBoost vs only by tree 1): FD 0 vs 3; Sol 1 vs 14; SWE 5 vs 2
+(exact McNemar p: the chance of a split at least this uneven among the postings the two models disagree on, if neither model were better)
+
+====================================================================================================
+6. EVERY SUPERVISED MODEL ON THE SITE, SAME 232 TEST POSTINGS, ALL THREE-CLASS
+each model refitted through its own module (role_adaboost.fit_tabular for AdaBoost (tabular) and tree 1; role_adaboost.fit_text for AdaBoost (text), tree 4 and the two Naive Bayes models; role_gbm for gradient boosting) and checked against its published accuracy (check e). The Regression page's logistic regression answers a binary question (forward_deployed against the rest), so a multinomial logistic regression on the same masked text answers the three-class one here.
+multinomial logistic regression: masked TF-IDF (text_nb.make_vectorizer), lbfgs, no class weights; C by stratified 5-fold CV accuracy on the training rows over [0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0], ties to the smaller C:
+        cv_mean  cv_sd
+C                     
+0.01     0.6224 0.0010
+0.03     0.6224 0.0010
+0.10     0.7972 0.0273
+0.30     0.8824 0.0389
+1.00     0.9310 0.0409
+3.00     0.9515 0.0247
+10.00    0.9558 0.0202
+30.00    0.9569 0.0195
+100.00   0.9601 0.0161
+selected C = 100
+C = 100 is the top of the Regression page's grid, so CV accuracy was also checked past it (training rows only; not used to select): C 300 0.9601, C 1000 0.9623, C 3000 0.9601, C 10000 0.9622. It stays between 0.9601 and 0.9623: a plateau, so the edge choice gives up at most 0.0022 of CV accuracy
+
+                         features test accuracy macro F1 recall FD recall Sol recall SWE correct (of 232)
+MultinomialNB         masked text        0.9138   0.8648    0.6970     0.8364     0.9931              212
+BernoulliNB           masked text        0.9353   0.9043    0.7576     0.8909     0.9931              217
+tree 1                    tabular        0.9224   0.8955    0.7879     0.8909     0.9653              214
+tree 4                masked text        0.8879   0.8571    0.8182     0.8182     0.9306              206
+multinomial logistic  masked text        0.9655   0.9480    0.8788     0.9636     0.9861              224
+AdaBoost (tabular)        tabular        0.8664   0.8234    0.6970     0.6545     0.9861              201
+AdaBoost (text)       masked text        0.9224   0.8905    0.7879     0.8909     0.9653              214
+gradient boosting         tabular        0.9224   0.8941    0.7576     0.8364     0.9931              214
+XGBoost                   tabular        0.9138   0.8767    0.6970     0.8364     0.9931              212
+
+leader on test accuracy: multinomial logistic (224 of 232 = 0.9655); next: BernoulliNB (217 of 232 = 0.9353); margin 7 postings = 3.02 accuracy points (one posting = 0.43)
+  multinomial logistic vs BernoulliNB: 9 postings separate them; right only by multinomial logistic 8, only by BernoulliNB 1; exact McNemar p = 0.039
+ranking by correct test postings: multinomial logistic 224, BernoulliNB 217, tree 1 214, AdaBoost (text) 214, gradient boosting 214, MultinomialNB 212, XGBoost 212, tree 4 206, AdaBoost (tabular) 201
+
+====================================================================================================
+7. CHECKS
+a. three-way split
+  fit (training rows minus the validation slice): 741 rows; forward_deployed 104, solutions 176, software_eng 461
+  validation slice (from the training rows): 186 rows; forward_deployed 26, solutions 44, software_eng 116
+  test: 232 rows; forward_deployed 33, solutions 55, software_eng 144
+  job IDs in more than one set: fit and validation 0, fit and test 0, validation and test 0; fit and validation together are the 927 training rows: True
+  the ten postings of gb_train_sample.csv: 8 in the fit part, 2 in the validation slice
+b. encoded columns
+  XGBoost 222; gradient boosting 222; expected 222; all equal: True
+d. confusion matrix
+  confusion matrix row sums {'forward_deployed': 33, 'solutions': 55, 'software_eng': 144}; test support {'forward_deployed': 33, 'solutions': 55, 'software_eng': 144}; equal: True
+  accuracy from the matrix 212/232 = 0.9138; reported 0.9138; equal: True
+e. refitted models against their published test accuracy
+  MultinomialNB: published 0.9138, refitted 0.9138, reproduced True
+  BernoulliNB: published 0.9353, refitted 0.9353, reproduced True
+  tree 1: published 0.9224, refitted 0.9224, reproduced True
+  tree 4: published 0.8879, refitted 0.8879, reproduced True
+  AdaBoost (tabular): published 0.8664, refitted 0.8664, reproduced True
+  AdaBoost (text): published 0.9224, refitted 0.9224, reproduced True
+  gradient boosting: published 0.9224, refitted 0.9224, reproduced True
+f. selection neighbourhood
+  selected: max_depth 3, learning_rate 0.025, reg_lambda 0, gamma 0; early-stopping round 809 (2427 trees); validation accuracy 0.9140 (170 of 186), validation log loss 0.2791; fit-part accuracy 0.9622
+    neighbouring learning rates (same depth, reg_lambda and gamma, each at its own stopping round): 0.025: 0.9140 at 809 rounds; 0.05: 0.9032 at 372 rounds
+    neighbouring depths (same learning rate, reg_lambda and gamma): depth 2: 0.9086 at 1329 rounds; depth 3: 0.9140 at 809 rounds; depth 6: 0.8978 at 337 rounds
+    neighbouring reg_lambda (same depth, learning rate and gamma): 0: 0.9140 at 809 rounds; 1: 0.9032 at 871 rounds
+    neighbouring gamma (same depth, learning rate and reg_lambda): 0: 0.9140 at 809 rounds; 0.5: 0.8978 at 1091 rounds
+    the selected curve around its stopping round (validation accuracy): 759 0.9140, 784 0.9140, 799 0.9140, 809 0.9140, 819 0.9140, 834 0.9140, 859 0.9086
+    within 50 rounds either side: validation accuracy ranges 0.9086 to 0.9140; 101 of 101 round counts within one validation posting (0.0054) of the selected value
