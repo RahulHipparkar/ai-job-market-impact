@@ -1006,7 +1006,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="every-method-on-the-same-test-postings" class="level3">
 <h3 class="anchored" data-anchor-id="every-method-on-the-same-test-postings">Every method on the same test postings</h3>
-<p>The table compares models from every supervised method on this site on the same 232 test postings, all answering the same three-way question. It leaves out the variants other pages built for comparison: trees 2 and 3 of the <a href="./dectrees.html">Decision Trees</a> page, built without the team name, or without the team name and the employer, to measure how much those facts mattered; the entropy versions of its trees, which compare split rules; the Naive Bayes models fitted to the raw or boilerplate-removed text or to the two-way question; and the linear regression, which predicts pay rather than the kind of job. The <a href="./regression.html">Regression</a> page’s logistic regression answers a different, two-way question, forward deployed or not, so its accuracy cannot sit in this table. A multinomial logistic regression was therefore fitted for the three-way question on the same masked description text, with its strength of regularisation, C, chosen by 5-fold cross-validation on the training postings. The chosen C, 100, is the largest value in the Regression page’s grid, but cross-validated accuracy stays between 0.9601 and 0.9623 for larger values as well, so the choice gives up at most 0.0022. Every other model in the table was refitted through its own code and reproduces the accuracy published on its page. The second column says what each model reads: the facts about each posting that tree 1 uses, or the description text with job titles and role names masked.</p>
+<p>The table compares every supervised model on this site that answers the same three-way question, on the same 232 test postings. That includes the versions other pages built for comparison: trees 2 and 3 of the <a href="./dectrees.html">Decision Trees</a> page, built without the team name, or without the team name and the employer, to measure how much those facts mattered; the entropy versions of its four trees, which compare split rules; and the <a href="./naivebayes.html">Naive Bayes</a> models fitted to the raw and boilerplate-removed text. It leaves out the models built for other questions: the Naive Bayes models the Regression page fitted to its two-way question, and the linear regressions, which predict pay rather than the kind of job. The <a href="./regression.html">Regression</a> page’s logistic regression answers a different, two-way question, forward deployed or not, so its accuracy cannot sit in this table. A multinomial logistic regression was therefore fitted for the three-way question on the same masked description text, with its strength of regularisation, C, chosen by 5-fold cross-validation on the training postings. The chosen C, 100, is the largest value in the Regression page’s grid, but cross-validated accuracy stays between 0.9601 and 0.9623 for larger values as well, so the choice gives up at most 0.0022. Every other model in the table was refitted through its own code and reproduces the accuracy published on its page. The second column says what each model reads: the facts about each posting that tree 1 uses, the same facts without the team name (department) or without the team name and the company, or the description text, either raw, with company boilerplate removed, or with boilerplate removed and job titles and role names masked.</p>
 <div class="table-wrap">
 <table class="caption-top table">
 <thead>
@@ -1023,7 +1023,47 @@ ul.task-list li input[type="checkbox"] {
 </thead>
 <tbody>
 <tr class="odd">
-<td><a href="./naivebayes.html">MultinomialNB</a></td>
+<td><a href="./naivebayes.html">MultinomialNB (raw)</a></td>
+<td>raw text</td>
+<td>0.8362</td>
+<td>0.7647</td>
+<td>0.6364</td>
+<td>0.6364</td>
+<td>0.9583</td>
+<td>194</td>
+</tr>
+<tr class="even">
+<td><a href="./naivebayes.html">BernoulliNB (raw)</a></td>
+<td>raw text</td>
+<td>0.7371</td>
+<td>0.6663</td>
+<td>0.5455</td>
+<td>0.6545</td>
+<td>0.8125</td>
+<td>171</td>
+</tr>
+<tr class="odd">
+<td><a href="./naivebayes.html">MultinomialNB (boilerplate removed)</a></td>
+<td>boilerplate removed</td>
+<td>0.9181</td>
+<td>0.8726</td>
+<td>0.7273</td>
+<td>0.8364</td>
+<td>0.9931</td>
+<td>213</td>
+</tr>
+<tr class="even">
+<td><a href="./naivebayes.html">BernoulliNB (boilerplate removed)</a></td>
+<td>boilerplate removed</td>
+<td>0.9353</td>
+<td>0.9043</td>
+<td>0.7576</td>
+<td>0.8909</td>
+<td>0.9931</td>
+<td>217</td>
+</tr>
+<tr class="odd">
+<td><a href="./naivebayes.html">MultinomialNB (masked)</a></td>
 <td>masked text</td>
 <td>0.9138</td>
 <td>0.8648</td>
@@ -1033,7 +1073,7 @@ ul.task-list li input[type="checkbox"] {
 <td>212</td>
 </tr>
 <tr class="even">
-<td><a href="./naivebayes.html">BernoulliNB</a></td>
+<td><a href="./naivebayes.html">BernoulliNB (masked)</a></td>
 <td>masked text</td>
 <td>0.9353</td>
 <td>0.9043</td>
@@ -1053,6 +1093,56 @@ ul.task-list li input[type="checkbox"] {
 <td>214</td>
 </tr>
 <tr class="even">
+<td><a href="./dectrees.html">tree 1 (entropy)</a></td>
+<td>tabular</td>
+<td>0.8879</td>
+<td>0.8535</td>
+<td>0.7576</td>
+<td>0.8182</td>
+<td>0.9444</td>
+<td>206</td>
+</tr>
+<tr class="odd">
+<td><a href="./dectrees.html">tree 2</a></td>
+<td>tabular, no department</td>
+<td>0.7672</td>
+<td>0.6483</td>
+<td>0.3636</td>
+<td>0.6000</td>
+<td>0.9236</td>
+<td>178</td>
+</tr>
+<tr class="even">
+<td><a href="./dectrees.html">tree 2 (entropy)</a></td>
+<td>tabular, no department</td>
+<td>0.7543</td>
+<td>0.6332</td>
+<td>0.3333</td>
+<td>0.6545</td>
+<td>0.8889</td>
+<td>175</td>
+</tr>
+<tr class="odd">
+<td><a href="./dectrees.html">tree 3</a></td>
+<td>tabular, no department or company</td>
+<td>0.7543</td>
+<td>0.6242</td>
+<td>0.3030</td>
+<td>0.6364</td>
+<td>0.9028</td>
+<td>175</td>
+</tr>
+<tr class="even">
+<td><a href="./dectrees.html">tree 3 (entropy)</a></td>
+<td>tabular, no department or company</td>
+<td>0.7155</td>
+<td>0.6221</td>
+<td>0.4545</td>
+<td>0.6000</td>
+<td>0.8194</td>
+<td>166</td>
+</tr>
+<tr class="odd">
 <td><a href="./dectrees.html">tree 4</a></td>
 <td>masked text</td>
 <td>0.8879</td>
@@ -1061,6 +1151,16 @@ ul.task-list li input[type="checkbox"] {
 <td>0.8182</td>
 <td>0.9306</td>
 <td>206</td>
+</tr>
+<tr class="even">
+<td><a href="./dectrees.html">tree 4 (entropy)</a></td>
+<td>masked text</td>
+<td>0.8793</td>
+<td>0.8356</td>
+<td>0.7576</td>
+<td>0.8182</td>
+<td>0.9306</td>
+<td>204</td>
 </tr>
 <tr class="odd">
 <td>multinomial logistic</td>
@@ -1115,7 +1215,7 @@ ul.task-list li input[type="checkbox"] {
 </tbody>
 </table>
 </div>
-<p>The multinomial logistic regression on the masked text did best. It labels 224 of the 232 test postings correctly, 96.6%, with a macro F1 of 0.948 and the highest recall for every role family but software_eng, where it finds 142 of 144. The next best is Bernoulli Naive Bayes, also on the masked text, with 217, so the lead is 7 postings, or 3.0 points. The two disagree on 9 postings, and the logistic regression gets 8 of them right; an exact McNemar test makes a split this uneven unlikely by chance (p = 0.039). That p-value is a little optimistic, because the leader was picked after looking at all nine models. The two best models both read the text. The best models on the facts about each posting, tree 1 and gradient boosting, reach 214, 10 postings behind the leader and level with AdaBoost on the text. Two coincidences in the table are worth knowing. The logistic regression’s 96.6% equals the accuracy of the two-way logistic regression on the Regression page, but they are different questions, and they are right on different postings: 222 of their 224 are shared. And XGBoost’s recalls equal Multinomial Naive Bayes’s in every role family, 23, 46 and 143 postings, but the two get different postings right: each gets 10 right that the other misses.</p>
+<p>The multinomial logistic regression on the masked text did best. It labels 224 of the 232 test postings correctly, 96.6%, with a macro F1 of 0.948 and the highest recall for every role family but software_eng, where it finds 142 of 144. The next best are two Bernoulli Naive Bayes models, one on the masked text and one on the text with only the boilerplate removed, with 217 each, so the lead is 7 postings, or 3.0 points. The two make the same prediction for every test posting, as the <a href="./naivebayes.html">Naive Bayes</a> page found, so each disagrees with the logistic regression on the same 9 postings, and the logistic regression gets 8 of them right; an exact McNemar test makes a split this uneven unlikely by chance (p = 0.039). That p-value is a little optimistic, because the leader was picked after looking at all 19 models. The three best models all read the text. The best models on the facts about each posting, tree 1 and gradient boosting, reach 214, 10 postings behind the leader and level with AdaBoost on the text. Two coincidences in the table are worth knowing. The logistic regression’s 96.6% equals the accuracy of the two-way logistic regression on the Regression page, but they are different questions, and they are right on different postings: 222 of their 224 are shared. And XGBoost’s recalls equal those of Multinomial Naive Bayes on the masked text in every role family, 23, 46 and 143 postings, but the two get different postings right: each gets 10 right that the other misses.</p>
 </section>
 </section>
 <section id="conclusions" class="level2">
