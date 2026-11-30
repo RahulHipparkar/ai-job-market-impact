@@ -467,6 +467,10 @@ ul.task-list li input[type="checkbox"] {
 <p><img src="figures/samples/dt_test_sample.png" class="img-fluid" alt="Table of 10 test postings with the same columns as the input table, including two forward_deployed postings, one from Palantir in the Delta department and one from Databricks in Professional Services Operations, two solutions postings and six software_eng postings."></p>
 <p>Test set: ten of the 232 test postings. None of their job IDs is in the training set. They are encoded with the categories learned from the training set, and their labels are only used to score the tree’s predictions.</p>
 </div>
+<div class="sample-figure">
+<p><img src="figures/samples/ab_input_sample.png" class="img-fluid" alt="Table of 10 postings with a shortened job ID, the working arrangement, four 0/1 columns for hybrid, missing, onsite and remote, the company, and six 0/1 columns for Anthropic, Databricks, Harvey, OpenAI, Palantir and Perplexity. Every row has exactly one 1 among the working-arrangement columns and one among the company columns."></p>
+<p>One-hot encoding: the same ten postings as the first table, in the same order, with the working arrangement and the company beside the 0/1 columns they become. Each posting has a 1 in the column for its own category and 0 in the others. All four working-arrangement columns are shown, but only 6 of the 19 company columns, the ones these ten postings use; the department and the location are encoded the same way, and tree 1’s nine features become 222 columns in all. This table was drawn for the <a href="./adaboost.html">AdaBoost</a> page, which uses the same encoding, so its title names AdaBoost. Job IDs are shortened in this image, and the linked file has them in full.</p>
+</div>
 <p><strong>Data files</strong></p>
 <ul>
 <li>Raw data: job postings collected from company job boards with the <a href="https://apify.com/scrapesage/multi-ats-job-scraper">Apify multi-ATS job scraper</a>, using <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/fetch_apify.py">fetch_apify.py</a>. The full raw files are about 64 MB and are not stored in the repository, so a <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_raw_sample.csv">20-row raw sample</a> is linked instead.</li>
@@ -474,6 +478,7 @@ ul.task-list li input[type="checkbox"] {
 <li>Labelled input sample: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/dt_input_sample.csv">dt_input_sample.csv</a>, shown in the first table above.</li>
 <li>Training set sample: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/dt_train_sample.csv">dt_train_sample.csv</a>, shown in the second table above.</li>
 <li>Test set sample: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/dt_test_sample.csv">dt_test_sample.csv</a>, shown in the third table above.</li>
+<li>One-hot encoding sample: <a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ab_input_sample.csv">ab_input_sample.csv</a>, shown in the fourth table above.</li>
 </ul>
 </section>
 <section id="code" class="level2">

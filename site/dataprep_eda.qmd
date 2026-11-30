@@ -104,6 +104,12 @@ Small samples of the raw and cleaned data are stored in `data/samples/`:
 - [ats_raw_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_raw_sample.csv): 20 raw job board rows
 - [ats_clean_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_clean_sample.csv): the same 20 rows after the first cleaning step
 - [ats_final_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_final_sample.csv): the same 20 rows after the second cleaning step
+- [indeed_sector_raw_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/indeed_sector_raw_sample.csv): 20 raw daily rows of the Indeed job postings index for Software Development, from 1 to 20 February 2020
+- [indeed_sector_clean_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/indeed_sector_clean_sample.csv): the same 20 rows after cleaning
+- [bls_jolts_raw_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/bls_jolts_raw_sample.csv): 20 raw monthly values of one JOLTS series, job openings in the information sector, from January 2015 to August 2016
+- [bls_jolts_clean_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/bls_jolts_clean_sample.csv): the same 20 values after cleaning
+- [oews_raw_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/oews_raw_sample.csv): 20 raw rows from the yearly OEWS files, for four computer occupations between 2019 and 2025
+- [oews_clean_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/oews_clean_sample.csv): the same 20 rows after cleaning
 
 ## Code
 
@@ -125,6 +131,9 @@ Small samples of the raw and cleaned data are stored in `data/samples/`:
 | [make_samples.py](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_samples.py) | Pulls matching raw and cleaned sample rows for the Indeed, BLS and OEWS sources. | Python 3.12 | pandas, openpyxl |
 | [make_sample_images.py](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_sample_images.py) | Draws the raw and cleaned sample files as table images for this page. | Python 3.12 | pandas, matplotlib |
 | [make_intro_figure.py](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_intro_figure.py) | Draws the US job openings chart for the Introduction page. | Python 3.12 | pandas, matplotlib |
+| [make_intro_postings_figure.py](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_intro_postings_figure.py) | Draws the software development postings chart for the Introduction page. | Python 3.12 | pandas, matplotlib |
+| [make_conclusions_figures.py](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_conclusions_figures.py) | Draws two of the charts on the Conclusions page, the job postings chart and the chart of postings by kind of role, with plain labels and from the same data as figures 1 and 5 on this page. | Python 3.12 | pandas, matplotlib |
+| [01_data_prep_eda.ipynb](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/notebooks/01_data_prep_eda.ipynb) | Walks through the cleaning of each of the five sources step by step, from loading and deduplication to outliers and discretisation, and draws the eleven charts in the Exploratory Data Visualizations section below. | Python 3.12 (Jupyter) | pandas, numpy, scipy, matplotlib, seaborn |
 
 :::
 

@@ -578,6 +578,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_raw_sample.csv">ats_raw_sample.csv</a>: 20 raw job board rows</li>
 <li><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_clean_sample.csv">ats_clean_sample.csv</a>: the same 20 rows after the first cleaning step</li>
 <li><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_final_sample.csv">ats_final_sample.csv</a>: the same 20 rows after the second cleaning step</li>
+<li><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/indeed_sector_raw_sample.csv">indeed_sector_raw_sample.csv</a>: 20 raw daily rows of the Indeed job postings index for Software Development, from 1 to 20 February 2020</li>
+<li><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/indeed_sector_clean_sample.csv">indeed_sector_clean_sample.csv</a>: the same 20 rows after cleaning</li>
+<li><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/bls_jolts_raw_sample.csv">bls_jolts_raw_sample.csv</a>: 20 raw monthly values of one JOLTS series, job openings in the information sector, from January 2015 to August 2016</li>
+<li><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/bls_jolts_clean_sample.csv">bls_jolts_clean_sample.csv</a>: the same 20 values after cleaning</li>
+<li><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/oews_raw_sample.csv">oews_raw_sample.csv</a>: 20 raw rows from the yearly OEWS files, for four computer occupations between 2019 and 2025</li>
+<li><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/oews_clean_sample.csv">oews_clean_sample.csv</a>: the same 20 rows after cleaning</li>
 </ul>
 </section>
 <section id="code" class="level2">
@@ -676,6 +682,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Draws the US job openings chart for the Introduction page.</td>
 <td>Python 3.12</td>
 <td>pandas, matplotlib</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_intro_postings_figure.py">make_intro_postings_figure.py</a></td>
+<td>Draws the software development postings chart for the Introduction page.</td>
+<td>Python 3.12</td>
+<td>pandas, matplotlib</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/make_conclusions_figures.py">make_conclusions_figures.py</a></td>
+<td>Draws two of the charts on the Conclusions page, the job postings chart and the chart of postings by kind of role, with plain labels and from the same data as figures 1 and 5 on this page.</td>
+<td>Python 3.12</td>
+<td>pandas, matplotlib</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/notebooks/01_data_prep_eda.ipynb">01_data_prep_eda.ipynb</a></td>
+<td>Walks through the cleaning of each of the five sources step by step, from loading and deduplication to outliers and discretisation, and draws the eleven charts in the Exploratory Data Visualizations section below.</td>
+<td>Python 3.12 (Jupyter)</td>
+<td>pandas, numpy, scipy, matplotlib, seaborn</td>
 </tr>
 </tbody>
 </table>

@@ -64,6 +64,12 @@ Training set: ten of the 927 training postings. The tree, the category columns a
 Test set: ten of the 232 test postings. None of their job IDs is in the training set. They are encoded with the categories learned from the training set, and their labels are only used to score the tree's predictions.
 :::
 
+::: {.sample-figure}
+![](figures/samples/ab_input_sample.png){fig-alt="Table of 10 postings with a shortened job ID, the working arrangement, four 0/1 columns for hybrid, missing, onsite and remote, the company, and six 0/1 columns for Anthropic, Databricks, Harvey, OpenAI, Palantir and Perplexity. Every row has exactly one 1 among the working-arrangement columns and one among the company columns."}
+
+One-hot encoding: the same ten postings as the first table, in the same order, with the working arrangement and the company beside the 0/1 columns they become. Each posting has a 1 in the column for its own category and 0 in the others. All four working-arrangement columns are shown, but only 6 of the 19 company columns, the ones these ten postings use; the department and the location are encoded the same way, and tree 1's nine features become 222 columns in all. This table was drawn for the [AdaBoost](adaboost.qmd) page, which uses the same encoding, so its title names AdaBoost. Job IDs are shortened in this image, and the linked file has them in full.
+:::
+
 **Data files**
 
 - Raw data: job postings collected from company job boards with the [Apify multi-ATS job scraper](https://apify.com/scrapesage/multi-ats-job-scraper), using [fetch_apify.py](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/src/fetch_apify.py). The full raw files are about 64 MB and are not stored in the repository, so a [20-row raw sample](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ats_raw_sample.csv) is linked instead.
@@ -71,6 +77,7 @@ Test set: ten of the 232 test postings. None of their job IDs is in the training
 - Labelled input sample: [dt_input_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/dt_input_sample.csv), shown in the first table above.
 - Training set sample: [dt_train_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/dt_train_sample.csv), shown in the second table above.
 - Test set sample: [dt_test_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/dt_test_sample.csv), shown in the third table above.
+- One-hot encoding sample: [ab_input_sample.csv](https://github.com/RahulHipparkar/ai-job-market-impact/blob/main/data/samples/ab_input_sample.csv), shown in the fourth table above.
 
 ## Code
 
